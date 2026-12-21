@@ -30,3 +30,9 @@ ripetizioni (`ogni lun mer ven`, `ogni giorno`). Le righe con giorno e ora vanno
 In **Io**: «Scarica backup» (sul server) o «Copia backup» salvano **tutti** i dati: impostazioni, ogni giorno,
 agenda, finanze, obiettivi, mappe e note. «Ripristina backup» li ricarica da un file o dal testo incollato,
 sostituendo solo gli elementi con lo stesso nome; subito dopo si può annullare.
+
+## App installabile
+
+Sul server Life OS si installa come app: icona sulla schermata Home o nel menu Start, finestra sua, e si apre anche
+senza rete (le modifiche fatte offline partono quando torna la connessione). In **Io** c'è il tasto «Installa Life OS»
+o, su iPhone, le istruzioni (Safari → Condividi → «Aggiungi alla schermata Home»).

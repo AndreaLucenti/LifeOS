@@ -18,7 +18,7 @@ browser ──► Cloudflare ──► Caddy (lifeos.lucenti.me) ──► lifeo
 | `server/accesso.py` | `/opt/lifeos-accesso/accesso.py`: il servizio, Python solo libreria standard |
 | `server/lifeos-accesso.service` | `/etc/systemd/system/lifeos-accesso.service`: utente `lifeosacc`, sandbox systemd |
 | `server/Caddyfile.lifeos` | blocco `lifeos.lucenti.me` in `/etc/caddy/Caddyfile` (usa lo snippet `ip-vero` già definito lì per Abisso) |
-| `server/aggiorna.sh` | `/opt/lifeos/aggiorna.sh`: `git pull` in `/opt/lifeos/repo` e copia di `index.html` |
+| `server/aggiorna.sh` | `/opt/lifeos/aggiorna.sh`: `git pull` in `/opt/lifeos/repo` e copia di `index.html`, `sw.js`, `manifest.webmanifest`, `icons/` |
 
 Dati che stanno **solo** sul server, mai nel repository:
 
@@ -36,6 +36,7 @@ Per un backup del server basta copiare `/etc/lifeos-accesso/` e `/var/lib/lifeos
 | `GET /`, `/index.html` | sì | la pagina con in testa `<script src="/api/profilo.js">`; senza sessione → `/accesso/` |
 | `GET /api/profilo.js` | sì | `window.LIFEOS_PROFILO = …`, `no-store`; senza sessione uno script che rimanda al login |
 | `POST /api/dati` | sì | salva i dati (vedi sotto) |
+| `GET /sw.js`, `/manifest.webmanifest`, `/icons/<nome>.png` | no | file dell'app installabile, letti dalla stessa cartella di `index.html` (`Cache-Control: no-cache`) |
 | `/accesso/` | no | login («Ricordami» 60 giorni, altrimenti 12 ore; 5 errori in 15 minuti → blocco temporaneo) |
 | `/accesso/esci` | | chiude la sessione |
 | `/accesso/account` | sì | cambio della propria password, Esci |
@@ -76,6 +77,22 @@ Nella pagina passa tutto da `save(k)`: raggruppa le modifiche (800 ms), le invia
 `localStorage` `lifeos:<utente>:<chiave>`, con `lifeos:<utente>:~attesa` per le modifiche non ancora arrivate.
 Risposte: 204 salvato; 401 sessione scaduta (ritenta ogni 5 s); 403 account sospeso (smette); 409 altro utente
 collegato (smette); altro o rete assente: ritenta ogni 10 s.
+
+## App installabile
+
+Sul server la pagina aggiunge da sé (solo se c'è `LIFEOS_PROFILO`) il link a `manifest.webmanifest`, le icone e
+`theme-color`, e registra `sw.js`. Dentro claude.ai non fa nulla di questo. In **Io** c'è «Installa Life OS» quando il
+browser lo permette, altrimenti le istruzioni (su iPhone: Safari, Condividi, «Aggiungi alla schermata Home»).
+
+`sw.js` è lo stesso di Abisso: la pagina e `/api/profilo.js` si chiedono prima alla rete e la copia in cache si usa solo
+offline (o con 304); il profilo va in cache solo se la risposta ha `X-Lifeos-Profilo`. `/accesso/*` e il resto di
+`/api/*` non passano mai dalla cache. L'impronta della pagina (`X-Lifeos-Versione`) è la stessa dell'`ETag` del server:
+**se cambia il calcolo dell'`ETag` va cambiato anche `sw.js`**. Quando cambiano i file messi in cache va aumentata
+`VERSIONE`. Uscendo (`/accesso/esci`) la pagina di login svuota la cache. Offline le modifiche restano nella copia locale
+e partono al ritorno della rete.
+
+Un nuovo file statico non viene servito finché non lo si aggiunge a `FILE_APP` o a `ICONA` in `server/accesso.py`
+e a `aggiorna.sh`.
 
 ## Prima installazione (come root)
 

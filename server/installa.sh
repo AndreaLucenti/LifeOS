@@ -14,7 +14,9 @@ install -d -m 700 -o lifeosacc -g lifeosacc /etc/lifeos-accesso
 install -d -m 755 /opt/lifeos-accesso /var/www/lifeos
 install -m 644 "$REPO/server/accesso.py" /opt/lifeos-accesso/accesso.py
 install -m 755 "$REPO/server/aggiorna.sh" /opt/lifeos/aggiorna.sh
-install -m 644 "$REPO/index.html" /var/www/lifeos/index.html
+install -m 644 "$REPO/index.html" "$REPO/sw.js" "$REPO/manifest.webmanifest" /var/www/lifeos/
+install -d -m 755 /var/www/lifeos/icons
+install -m 644 "$REPO"/icons/*.png /var/www/lifeos/icons/
 install -m 644 "$REPO/server/lifeos-accesso.service" /etc/systemd/system/lifeos-accesso.service
 
 export ACCESSO_UTENTI=/etc/lifeos-accesso/utenti.json

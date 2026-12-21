@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Life OS</title>
 <meta name="claude:search" content="Una dashboard personale per gestire e migliorare la propria vita: acqua, sonno, movimento, abitudini, lettura, serie di giorni, una riga di diario al giorno, agenda settimanale trascinabile, finanze con entrate, uscite, budget per categoria, salvadanai e spese fisse, obiettivi dell'anno, ruota della vita e mappe mentali. Stile scuro blu notte con card in vetro e accento lavanda. Simile a un Life OS, un bullet journal digitale o una dashboard tipo Notion.">
+<script>
+/* App installabile: solo sul proprio server (c'è il profilo), non dentro claude.ai */
+if(window.LIFEOS_PROFILO){for(const[r,h,x]of[['manifest','manifest.webmanifest'],['icon','icons/favicon-32.png','32x32'],['apple-touch-icon','icons/apple-touch-icon.png']]){const l=document.createElement('link');l.rel=r;l.href=h;if(x)l.sizes=x;document.head.append(l)}
+  for(const[n,c]of[['theme-color','#060916'],['apple-mobile-web-app-capable','yes'],['mobile-web-app-capable','yes'],['apple-mobile-web-app-status-bar-style','black-translucent'],['apple-mobile-web-app-title','Life OS']]){const m=document.createElement('meta');m.name=n;m.content=c;document.head.append(m)}}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -667,6 +672,8 @@ views.io=()=>{
   <section class="c s6"><div class="lab"><b>App e dati</b></div>
     ${P?`<p class="sm">Sei collegato come <b>${esc(P.utente)}</b>. I dati sono salvati sul server e li ritrovi da ogni dispositivo entrando con il tuo utente.</p>
     <div class="row" style="margin-bottom:12px"><a class="btn" href="/accesso/account">Account e password</a>${P.admin?'<a class="btn" href="/accesso/utenti">Gestione utenti</a>':''}<a class="btn" href="/accesso/esci">Esci</a></div>`
+    :''}
+    ${P?`<p class="sm" id="pwa-p">${pwaText()}</p>${pwaPrompt?'<div class="row" style="margin-bottom:12px"><button class="btn pri" data-a="pwa">Installa Life OS</button></div>':''}`
     :`<p class="sm" id="inst-p">Apri questa pagina dall'app desktop di Claude per installarla come app sul computer, con la sua finestra e la sua icona.</p>`}
     <div class="row">${P?'':'<button class="btn pri" data-a="install" id="inst" hidden>Installa come app desktop</button>'}${P?'<button class="btn pri" data-a="dl">Scarica backup</button>':''}<button class="btn" data-a="copy">Copia backup</button><button class="btn" data-a="restore">Ripristina backup</button></div>
     <p class="sm mut">Il backup contiene tutto: impostazioni, ogni giorno registrato, agenda, finanze, obiettivi, mappe e note.</p>
@@ -745,6 +752,7 @@ document.addEventListener('click',async e=>{
      if(a==='dl'){const u=URL.createObjectURL(new Blob([txt],{type:'application/json'}));const l=document.createElement('a');l.href=u;l.download=`lifeos-backup-${today()}.json`;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return}
      try{await navigator.clipboard.writeText(txt);toast('Backup completo copiato negli appunti')}catch{toast('Copia non consentita in questa finestra')}return}
    case'restore':return restoreDialog();
+   case'pwa':if(pwaPrompt){pwaPrompt.prompt();const r=await pwaPrompt.userChoice.catch(()=>null);pwaPrompt=null;if(r?.outcome==='accepted')toast('Life OS installata');render()}return;
    case'layout-reset':{const old={layout:c.layout,nav:c.nav};delete c.layout;delete c.nav;save('cfg');toast('Disposizione originale ripristinata',()=>{Object.assign(c,old);save('cfg')});break}
   }
   render();
@@ -1039,6 +1047,21 @@ document.addEventListener('keydown',e=>{
   const card=g.parentElement,back=/Up|Left/.test(e.key);const o=back?card.previousElementSibling:card.nextElementSibling;
   if(!o)return;flip([...card.parentElement.children],()=>back?o.before(card):o.after(card));saveCards();g.focus();
 });
+
+/* ---------- app installabile (solo sul proprio server) ---------- */
+let pwaPrompt=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function pwaText(){
+  if(standalone())return'Stai usando Life OS come app installata.';
+  if(pwaPrompt)return'Installala come app: icona sulla schermata Home o nel menu Start, finestra sua, si apre anche senza rete.';
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return'Per installarla su iPhone o iPad: in Safari tocca Condividi, poi «Aggiungi alla schermata Home».';
+  return'Per installarla: nel menu del browser scegli «Installa app» o «Aggiungi alla schermata Home» (Chrome, Edge, Samsung Internet). Su Mac con Safari: File, «Aggiungi al Dock».';
+}
+if(P){
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();pwaPrompt=e;if(view==='io')render()});
+  addEventListener('appinstalled',()=>{pwaPrompt=null;if(view==='io')render()});
+  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
 
 /* ---------- desktop install ---------- */
 async function initInstall(){

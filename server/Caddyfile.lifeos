@@ -1,0 +1,26 @@
+lifeos.lucenti.me {
+	# Life OS: tutto passa dal servizio lifeos-accesso (127.0.0.1:8773), che fa login,
+	# serve la pagina (/var/www/lifeos/index.html) e salva i dati di ogni utente.
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+		-Server
+	}
+
+	import ip-vero
+
+	reverse_proxy 127.0.0.1:8773
+
+	log {
+		output file /var/log/caddy/lifeos.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}

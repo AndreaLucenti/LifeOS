@@ -1,0 +1,47 @@
+[Unit]
+Description=Life OS: login, pagina e dati per utente (lifeos.lucenti.me)
+After=network.target
+
+[Service]
+Type=simple
+User=lifeosacc
+Group=lifeosacc
+ExecStart=/usr/bin/python3 -I /opt/lifeos-accesso/accesso.py
+Restart=on-failure
+RestartSec=2
+StateDirectory=lifeos-accesso
+StateDirectoryMode=0700
+Environment=PYTHONUNBUFFERED=1
+
+# --- Hardening ---
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ReadWritePaths=/etc/lifeos-accesso
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+MemoryMax=256M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

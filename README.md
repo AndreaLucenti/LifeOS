@@ -2,30 +2,31 @@
 
 Dashboard personale per gestire e migliorare la propria vita: Oggi (acqua, sonno, movimento, abitudini, lettura, serie, una riga al giorno, Svuota la testa), Settimana (agenda trascinabile), Finanze, Obiettivi dell'anno, Ruota della vita, Mappe mentali, Note.
 
-È un'unica pagina statica: `index.html`, senza build e senza dipendenze.
+La pagina è un solo file, `index.html`, senza build e senza dipendenze.
 
-## Pubblicarla sul tuo server
+## Sul server, con login e dati per utente
 
-Copia `index.html` in una cartella servita dal web server, per esempio:
+Come per Abisso di Brace: un piccolo servizio Python (`server/accesso.py`, solo libreria standard) fa il login,
+serve la pagina e salva i dati di ogni utente sul server. Installazione, percorsi e contratto con la pagina:
+[`docs/server.md`](docs/server.md).
 
-```bash
-git clone https://github.com/<utente>/LifeOS.git /var/www/lifeos
-```
+- I dati stanno sul server: telefono e PC vedono gli stessi, entrando con lo stesso utente.
+- Senza login non si vede nulla; ogni utente ha i suoi dati.
+- Se la connessione cade, le modifiche restano nel browser e partono appena il server torna raggiungibile.
 
-Esempio con nginx:
+## Dentro claude.ai
 
-```nginx
-server {
-    listen 80;
-    server_name lifeos.example.com;
-    root /var/www/lifeos;
-    index index.html;
-}
-```
+La stessa pagina salva nel database dell'account Claude. Lì funzionano anche l'installazione come app desktop
+e «Ordina» fatto da Claude.
 
-Per aggiornarla: `cd /var/www/lifeos && git pull`.
+## «Ordina» (Svuota la testa)
 
-## Dove finiscono i dati
+Una cosa per riga. Con Claude (dentro claude.ai) capisce frasi libere; sul server le ordina da sola e
+capisce giorni (`oggi`, `domani`, `mar`, `venerdì`, `15/1`, `15 gennaio`), ore (`16:00`, `alle 9`, `7pm`) e
+ripetizioni (`ogni lun mer ven`, `ogni giorno`). Le righe con giorno e ora vanno in agenda, le altre in lista.
 
-- **Dentro claude.ai** la pagina salva sul tuo account Claude (sincronizzato tra dispositivi). Lì funzionano anche il tasto *Ordina* (Claude) e l'installazione come app desktop.
-- **Sul tuo server** quelle funzioni non ci sono: i dati restano nel `localStorage` del browser che usi. *Ordina* mette ogni riga nella lista così com'è. Il backup in **Io → Copia backup (JSON)** copia tutti i dati.
+## Backup
+
+In **Io**: «Scarica backup» (sul server) o «Copia backup» salvano **tutti** i dati: impostazioni, ogni giorno,
+agenda, finanze, obiettivi, mappe e note. «Ripristina backup» li ricarica da un file o dal testo incollato,
+sostituendo solo gli elementi con lo stesso nome; subito dopo si può annullare.

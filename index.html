@@ -241,22 +241,54 @@ const DEF={
 DEF.fin={cats:[{id:'casa',name:'Casa',b:0},{id:'spesa',name:'Spesa',b:0},{id:'trasp',name:'Trasporti',b:0},{id:'svago',name:'Svago',b:0},{id:'salute',name:'Salute',b:0},{id:'abbo',name:'Abbonamenti',b:0},{id:'altro',name:'Altro',b:0}],inc:['Stipendio','Extra','Rimborsi'],pots:[],fixed:[]};
 const DAYDEF=()=>({water:0,sleep:null,move:0,pages:0,habits:{},top:[{t:'',d:false},{t:'',d:false},{t:'',d:false},{t:'',d:false}],line:''});
 
-/* ---------- storage: localStorage now, Claude db when ready ---------- */
-const LS='lifeos:',mem={},timers={},dirty=new Set();
+/* ---------- storage ----------
+   Sul proprio server: window.LIFEOS_PROFILO (iniettato da server/accesso.py) porta tutti i dati dell'utente,
+   le modifiche vanno a POST /api/dati (vedi docs/server.md). Dentro claude.ai: db dell'account Claude.
+   In entrambi i casi localStorage tiene una copia locale. */
+const P=window.LIFEOS_PROFILO&&typeof window.LIFEOS_PROFILO==='object'?window.LIFEOS_PROFILO:null;
+const LS=P?'lifeos:'+P.utente+':':'lifeos:',mem={},timers={},dirty=new Set();
+const REMOTE={};if(P)for(const[k,v]of Object.entries(P.dati||{})){try{REMOTE[k]=JSON.parse(v)}catch{}}
+const KEY=/^[a-z][a-z0-9-]{0,39}$/;
 let db=null,me=null,sample=null;
 const lget=k=>{try{return JSON.parse(localStorage.getItem(LS+k))}catch{return null}};
 const lset=(k,v)=>{try{localStorage.setItem(LS+k,JSON.stringify(v))}catch{}};
+const defOf=k=>/^d2/.test(k)?DAYDEF():/^f2/.test(k)?{items:[]}:structuredClone(DEF[k]??{});
 function get(k){
-  if(!(k in mem)){const def=/^d2/.test(k)?DAYDEF():/^f2/.test(k)?{items:[]}:structuredClone(DEF[k]);mem[k]=Object.assign(def,lget(k)||{})}
+  if(!(k in mem)){
+    let l=lget(k);const r=REMOTE[k];
+    if(r&&(!l||(r.t||0)>=(l.t||0)))l=r;else if(P&&l?.t)srvQueue(k);   // copia locale più nuova: non è ancora arrivata al server
+    mem[k]=Object.assign(defOf(k),l||{});
+  }
   return mem[k];
 }
+/* server proprio: invio a gruppi, con nuovi tentativi */
+const pend=new Set((()=>{try{return JSON.parse(localStorage.getItem(LS+'~attesa'))||[]}catch{return[]}})());
+let srvT=null,srvStop=false,srvBusy=false;
+function srvQueue(k){pend.add(k);try{localStorage.setItem(LS+'~attesa',JSON.stringify([...pend]))}catch{}clearTimeout(srvT);srvT=setTimeout(srvFlush,800)}
+function srvBody(keys){const o={};keys.forEach(k=>o[k]=JSON.stringify(mem[k]??lget(k)??{}));return JSON.stringify(o)}
+async function srvFlush(keepalive){
+  if(!P||srvStop||!pend.size||(srvBusy&&!keepalive))return;
+  const keys=[...pend].filter(k=>KEY.test(k)).slice(0,50),body=srvBody(keys);
+  if(keepalive&&body.length>60000)return;
+  srvBusy=true;let st=0;
+  try{st=(await fetch('/api/dati',{method:'POST',credentials:'same-origin',keepalive:!!keepalive,headers:{'Content-Type':'application/json','X-Csrf':'lifeos','X-Utente':P.utente},body})).status}catch{}
+  srvBusy=false;
+  if(st===204){keys.forEach(k=>{pend.delete(k);REMOTE[k]=mem[k]});try{localStorage.setItem(LS+'~attesa',JSON.stringify([...pend]))}catch{}setStatus(pend.size?'wait':'srv');if(pend.size)srvFlush();return}
+  if(keepalive)return;
+  if(st===401){setStatus('login');srvT=setTimeout(srvFlush,5000);return}
+  if(st===403&&!srvStop){srvStop=true;setStatus('sospeso');return}
+  if(st===409){srvStop=true;setStatus('altro');return}
+  setStatus('offline');srvT=setTimeout(srvFlush,10000);
+}
+addEventListener('pagehide',()=>srvFlush(true));
+addEventListener('online',()=>srvFlush());
 const day=d=>get('d'+d);
 function save(k){
   mem[k].t=Date.now();lset(k,mem[k]);
   if(k[0]==='d'&&k[1]==='2'){const s=get('score');s.days[k.slice(1)]=pct(mem[k]);s.t=Date.now();lset('score',s);queue('score')}
   queue(k);
 }
-function queue(k){if(db){clearTimeout(timers[k]);timers[k]=setTimeout(()=>push(k),700)}else dirty.add(k)}
+function queue(k){if(P)return srvQueue(k);if(db){clearTimeout(timers[k]);timers[k]=setTimeout(()=>push(k),700)}else dirty.add(k)}
 async function push(k){try{await db.doc(`data/users/${me}/${k}`).set(JSON.parse(JSON.stringify(mem[k])));setStatus('ok')}catch(e){setStatus('err')}}
 async function pull(k){
   if(!db)return;
@@ -269,7 +301,14 @@ async function pull(k){
 }
 const pulled=new Set();
 async function ensure(keys){keys=keys.filter(k=>!pulled.has(k));if(!db||!keys.length)return;keys.forEach(k=>pulled.add(k));await Promise.all(keys.map(pull));render()}
-function setStatus(s){$('#status').textContent=s==='ok'?'Salvato nel tuo account Claude: lo ritrovi su ogni dispositivo.':s==='err'?'Non riesco a salvare online: i dati restano su questo dispositivo, riprovo alla prossima modifica.':'Salvato solo su questo dispositivo (account Claude non raggiungibile).'}
+function setStatus(s){
+  const S={srv:'Salvato sul server: lo ritrovi su ogni dispositivo con il tuo utente.',wait:'Salvataggio sul server…',
+    offline:'Server non raggiungibile: le modifiche restano su questo dispositivo e le invio appena torna la connessione.',
+    login:'Sessione scaduta: entra di nuovo da /accesso/ in un\'altra scheda. Le modifiche restano qui e partono da sole.',
+    sospeso:'Account sospeso: le modifiche non vengono più salvate sul server.',
+    altro:'In questo browser ora è collegato un altro utente: ricarica la pagina. Le modifiche restano nella copia locale.'};
+  if(S[s]){const el=$('#status');el.textContent=S[s];if(s==='login'){const a=document.createElement('a');a.href='/accesso/';a.target='_blank';a.textContent=' Accedi';a.style.color='var(--ac)';el.append(a)}return}
+  $('#status').textContent=s==='ok'?'Salvato nel tuo account Claude: lo ritrovi su ogni dispositivo.':s==='err'?'Non riesco a salvare online: i dati restano su questo dispositivo, riprovo alla prossima modifica.':'Salvato solo su questo dispositivo (account Claude non raggiungibile).'}
 
 /* ---------- day score ---------- */
 function pct(d){
@@ -612,8 +651,11 @@ views.io=()=>{
     <button class="btn" data-a="str-add" style="margin-top:8px">+ Serie</button>
   </section>
   <section class="c s6"><div class="lab"><b>App e dati</b></div>
-    <p class="sm" id="inst-p">Apri questa pagina dall'app desktop di Claude per installarla come app sul computer, con la sua finestra e la sua icona.</p>
-    <div class="row"><button class="btn pri" data-a="install" id="inst" hidden>Installa come app desktop</button><button class="btn" data-a="copy">Copia backup (JSON)</button></div>
+    ${P?`<p class="sm">Sei collegato come <b>${esc(P.utente)}</b>. I dati sono salvati sul server e li ritrovi da ogni dispositivo entrando con il tuo utente.</p>
+    <div class="row" style="margin-bottom:12px"><a class="btn" href="/accesso/account">Account e password</a>${P.admin?'<a class="btn" href="/accesso/utenti">Gestione utenti</a>':''}<a class="btn" href="/accesso/esci">Esci</a></div>`
+    :`<p class="sm" id="inst-p">Apri questa pagina dall'app desktop di Claude per installarla come app sul computer, con la sua finestra e la sua icona.</p>`}
+    <div class="row">${P?'':'<button class="btn pri" data-a="install" id="inst" hidden>Installa come app desktop</button>'}${P?'<button class="btn pri" data-a="dl">Scarica backup</button>':''}<button class="btn" data-a="copy">Copia backup</button><button class="btn" data-a="restore">Ripristina backup</button></div>
+    <p class="sm mut">Il backup contiene tutto: impostazioni, ogni giorno registrato, agenda, finanze, obiettivi, mappe e note.</p>
     <p class="sm mut" style="margin-bottom:0">Le aree della ruota della vita diventano anche le categorie degli obiettivi dell'anno.</p>
   </section></div>`;
 };
@@ -630,7 +672,7 @@ function render(){
   $('#main').innerHTML=views[v]();
   if(v==='ruota')drawWheel();
   if(v==='mappe')drawMap();
-  if(v==='io')initInstall();
+  if(v==='io'&&!P)initInstall();
   if(v==='oggi'&&drafts.dump)$('#dump').value=drafts.dump;
   if(aid&&aid!=='dump'){const el=document.getElementById(aid);if(el){el.focus();if(sel&&'setSelectionRange' in el)try{el.setSelectionRange(...sel)}catch{}}}
 }
@@ -681,7 +723,10 @@ document.addEventListener('click',async e=>{
    case'str-add':c.streaks.push({id:uid(),name:'Nuova serie',start:t,best:0});save('cfg');break;
    case'str-del':removeWithUndo('cfg',c.streaks,i,'Serie');break;
    case'install':try{const dsk=await claude.use('desktop');await dsk.install.request()}catch{toast('Installazione non disponibile qui')}return;
-   case'copy':{const all={};['cfg','inbox','events','notes','goals','maps','score','fin'].forEach(x=>all[x]=get(x));Object.keys(mem).filter(x=>/^[df]2/.test(x)&&mem[x].t).forEach(x=>all[x]=mem[x]);try{await navigator.clipboard.writeText(JSON.stringify(all,null,1));toast('Backup copiato negli appunti')}catch{toast('Copia non consentita in questa finestra')}return}
+   case'copy':case'dl':{let txt;try{txt=JSON.stringify(await backup())}catch{toast('Non riesco a leggere tutti i dati: riprova tra poco');return}
+     if(a==='dl'){const u=URL.createObjectURL(new Blob([txt],{type:'application/json'}));const l=document.createElement('a');l.href=u;l.download=`lifeos-backup-${today()}.json`;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return}
+     try{await navigator.clipboard.writeText(txt);toast('Backup completo copiato negli appunti')}catch{toast('Copia non consentita in questa finestra')}return}
+   case'restore':return restoreDialog();
   }
   render();
 });
@@ -729,7 +774,28 @@ document.addEventListener('submit',e=>{
 document.addEventListener('pointerdown',e=>{if(e.target.closest('#wheel')){wheelPointer(e);const mv=ev=>wheelPointer(ev);addEventListener('pointermove',mv);addEventListener('pointerup',()=>removeEventListener('pointermove',mv),{once:true})}});
 
 /* ---------- clear your head: sort ---------- */
-function localParse(line){return{text:line.trim(),date:null,time:null,rep:null}}
+/* «Ordina» senza Claude: capisce giorni, date, ore e ripetizioni scritte in italiano */
+const WD=[['lunedì','lunedi','lun'],['martedì','martedi','mar'],['mercoledì','mercoledi','mer'],['giovedì','giovedi','gio'],['venerdì','venerdi','ven'],['sabato','sab'],['domenica','dom']];
+const WDRE=WD.flat().sort((a,b)=>b.length-a.length).join('|');
+const wdOf=w=>WD.findIndex(a=>a.includes(w));
+function localParse(line,now=new Date()){
+  let t=' '+line.trim()+' ',date=null,time=null,rep=null;const lo=()=>t.toLowerCase();
+  const cut=m=>{t=t.slice(0,m.index)+' '+t.slice(m.index+m[0].length)};
+  let m;
+  if((m=/\s(ogni giorno|tutti i giorni)\b/i.exec(t))){rep=[0,1,2,3,4,5,6];cut(m)}
+  else if((m=new RegExp(`\\s(?:ogni|tutti i|tutte le)\\s+((?:(?:${WDRE})\\b[\\s,e]*)+)`,'i').exec(t))){rep=[...new Set(m[1].toLowerCase().split(/[\s,]+|\be\b/).map(wdOf).filter(i=>i>=0))].sort();cut(m)}
+  if((m=/\s(?:alle|ore|h)\s*(\d{1,2})(?:[:.](\d{2}))?\b|\s(\d{1,2})[:.](\d{2})\b|\s(\d{1,2})\s*(am|pm)\b/i.exec(t))){
+    let h=+(m[1]??m[3]??m[5]),mi=+(m[2]??m[4]??0);if(m[6]){h=h%12+(m[6].toLowerCase()==='pm'?12:0)}
+    if(h<24&&mi<60){time=`${pad(h)}:${pad(mi)}`;cut(m)}}
+  if(!rep){
+    if((m=/\s(oggi|stasera|stamattina|dopodomani|domani)\b/i.exec(t))){const w=m[1].toLowerCase();date=dk(addD(now,w==='domani'?1:w==='dopodomani'?2:0));cut(m)}
+    else if((m=/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/.exec(t))){let y=m[3]?+m[3]:now.getFullYear();if(y<100)y+=2000;let d=new Date(y,+m[2]-1,+m[1]);if(!m[3]&&d<new Date(now.getFullYear(),now.getMonth(),now.getDate()))d=new Date(y+1,+m[2]-1,+m[1]);date=dk(d);cut(m)}
+    else if((m=new RegExp(`\\s(\\d{1,2})\\s+(${MONTHS.join('|')})\\b`,'i').exec(t))){let d=new Date(now.getFullYear(),MONTHS.indexOf(m[2].toLowerCase()),+m[1]);if(d<new Date(now.getFullYear(),now.getMonth(),now.getDate()))d.setFullYear(d.getFullYear()+1);date=dk(d);cut(m)}
+    else if((m=new RegExp(`\\s(?:(?:il|di|questo|prossimo)\\s+)?(${WDRE})\\b`,'i').exec(t))){const w=wdOf(m[1].toLowerCase());date=dk(addD(now,(w-wd(now)+7)%7));cut(m)}
+  }
+  let text=t.replace(/\s+/g,' ').replace(/\s(alle|ore|il|di|a|da)\s*$/i,'').trim();text=text.charAt(0).toUpperCase()+text.slice(1);
+  return{text:text||line.trim(),date,time,rep};
+}
 async function sortThoughts(btn){
   const ta=$('#dump');const txt=ta.value.trim();if(!txt)return ta.focus();
   const lines=txt.split('\n').map(s=>s.trim()).filter(Boolean);let items=null;
@@ -739,10 +805,10 @@ async function sortThoughts(btn){
     try{
       const r=await sample.json(`Oggi è ${DAYS[wd(n)]} ${dk(n)}. Trasforma ogni riga in un'attività breve in italiano. Ricava data e ora se presenti (i giorni della settimana si riferiscono ai prossimi 7 giorni). Per attività ricorrenti metti "rep" come lista di giorni 0=lunedì…6=domenica e date null. Rispondi solo con JSON: {"items":[{"text":"…","date":"YYYY-MM-DD"|null,"time":"HH:MM"|null,"dur":minuti|null,"rep":[0,2]|null}]}\n\nRighe:\n${lines.join('\n')}`,{modelTier:'default'});
       items=Array.isArray(r?.items)?r.items:null;
-    }catch(err){toast(err?.code==='rate_limited'?'Troppe richieste, riprova tra poco':'Non sono riuscito a ordinare: li metto nella lista')}
+    }catch(err){toast(err?.code==='rate_limited'?'Troppe richieste a Claude: ordino da solo':'Claude non ha risposto: ordino da solo')}
     btn.disabled=false;btn.textContent='Ordina';
   }
-  items=items||lines.map(localParse);
+  items=items||lines.map(l=>localParse(l));
   let nEv=0,nCh=0;const E=get('events').items,I=get('inbox').items;
   items.forEach(x=>{
     const text=String(x.text||'').slice(0,120);if(!text)return;
@@ -802,6 +868,37 @@ function evDialog(ev,pre){
   setTimeout(()=>$('#ev-t').focus());
 }
 
+/* ---------- backup completo e ripristino ---------- */
+async function backup(){
+  const keys=new Set(['cfg','inbox','events','notes','goals','maps','score','fin']);
+  Object.keys(mem).forEach(k=>mem[k].t&&keys.add(k));Object.keys(REMOTE).forEach(k=>keys.add(k));
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(LS)&&KEY.test(k.slice(LS.length)))keys.add(k.slice(LS.length))}}catch{}
+  if(db){try{const q=await db.collection(`data/users/${me}`).get();q.docs.forEach(d=>{const id=d.id;if(id&&KEY.test(id)){keys.add(id);const r=d.data(),l=mem[id];if(!l||(r.t||0)>(l.t||0)){mem[id]=Object.assign(defOf(id),structuredClone(r))}}})}catch{}}
+  const data={};[...keys].sort().forEach(k=>{const v=get(k);if(v.t||!/^[df]2/.test(k))data[k]=v});
+  return{app:'lifeos',versione:1,creato:new Date().toISOString(),data};
+}
+function restoreDialog(){
+  const f=$('#dlgf');
+  f.innerHTML=`<h2 style="margin:0 0 6px;font:700 28px 'Barlow Condensed',sans-serif">Ripristina un backup</h2>
+  <p class="sm mut" style="margin:0">Scegli il file del backup oppure incolla il testo copiato con «Copia backup». I dati con lo stesso nome (un giorno, un mese, le impostazioni…) vengono sostituiti; gli altri restano.</p>
+  <label for="rs-f">File</label><input type="file" id="rs-f" accept=".json,application/json">
+  <label for="rs-t">Oppure incolla qui</label><textarea id="rs-t" style="min-height:120px" placeholder='{"app":"lifeos", …}'></textarea>
+  <p class="sm" id="rs-m" style="color:var(--warn);min-height:1.4em;margin:8px 0 0"></p>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn" id="rs-x">Chiudi</button><button class="btn pri">Ripristina</button></div>`;
+  const dlg=$('#dlg');dlg.showModal();$('#rs-x').onclick=()=>dlg.close();
+  $('#rs-f').onchange=async e=>{const file=e.target.files[0];if(file)$('#rs-t').value=await file.text()};
+  f.onsubmit=e=>{
+    e.preventDefault();let o;try{o=JSON.parse($('#rs-t').value)}catch{$('#rs-m').textContent='Il testo non è un backup valido.';return}
+    const data=o&&typeof o==='object'?(o.app==='lifeos'&&o.data?o.data:o):null;
+    const ks=data?Object.keys(data).filter(k=>KEY.test(k)&&data[k]&&typeof data[k]==='object'&&!Array.isArray(data[k])):[];
+    if(!ks.length){$('#rs-m').textContent='Nel backup non ho trovato dati di Life OS.';return}
+    const prev={};ks.forEach(k=>prev[k]=structuredClone(get(k)));
+    ks.forEach(k=>{mem[k]=Object.assign(defOf(k),structuredClone(data[k]));save(k)});
+    dlg.close();render();
+    toast(`Ripristinati ${ks.length} elementi`,()=>{ks.forEach(k=>{mem[k]=prev[k];save(k)})});
+  };
+}
+
 /* ---------- desktop install ---------- */
 async function initInstall(){
   try{const dsk=await claude.use('desktop');const st=await dsk?.install?.state?.();const btn=$('#inst');if(!btn)return;
@@ -815,6 +912,12 @@ function start(data){
   if(data?.drafts)Object.assign(drafts,data.drafts);
   route();
   const now=new Date();const base=['cfg','inbox','events','notes','goals','maps','score','fin',...[...Array(15)].map((_,i)=>'d'+dk(addD(now,-i)))];
+  if(P){
+    // dati di un vecchio uso senza login in questo browser: li porto nell'account solo se è ancora vuoto
+    if(!Object.keys(REMOTE).length){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),id=k.slice(7);if(k.startsWith('lifeos:')&&KEY.test(id)&&!localStorage.getItem(LS+id)){const v=JSON.parse(localStorage.getItem(k));if(v?.t){localStorage.setItem(LS+id,JSON.stringify(v));srvQueue(id)}}}}catch{}}
+    for(const k of [...pend])get(k);
+    setStatus(pend.size?'wait':'srv');if(pend.size)srvFlush();render();return;
+  }
   if(!window.claude?.use){setStatus('local');return}
   const to=setTimeout(()=>{if(!db)setStatus('local')},10000);
   (async()=>{

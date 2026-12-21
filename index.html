@@ -924,9 +924,10 @@ function orderCards(v,c){
   const pos=id=>{const i=ord.indexOf(id);return i<0?ord.length+ +id.split(':')[1]:i};
   cards.sort((a,b)=>pos(a.dataset.card)-pos(b.dataset.card)).forEach(x=>box.append(x));
 }
+const NAV0=[...document.querySelectorAll('#nav a')].map(a=>a.dataset.v);   // ordine originale del menu
 function orderNav(c){
-  const nav=$('#nav');if(!Array.isArray(c.nav))return;
-  const pos=v=>{const i=c.nav.indexOf(v);return i<0?99:i};
+  const nav=$('#nav'),ord=Array.isArray(c.nav)?c.nav:NAV0;
+  const pos=v=>{const i=ord.indexOf(v);return i<0?NAV0.length+NAV0.indexOf(v):i};
   [...nav.children].sort((a,b)=>pos(a.dataset.v)-pos(b.dataset.v)).forEach(a=>nav.append(a));
 }
 function saveCards(){const c=get('cfg');(c.layout||(c.layout={}))[view]=[...cardBox().children].map(x=>x.dataset.card).filter(Boolean);save('cfg')}

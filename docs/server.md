@@ -83,7 +83,7 @@ collegato (smette); altro o rete assente: ritenta ogni 10 s.
 useradd --system --no-create-home --shell /usr/sbin/nologin lifeosacc
 install -d -m 700 -o lifeosacc -g lifeosacc /etc/lifeos-accesso
 install -d -m 755 /opt/lifeos /opt/lifeos-accesso /var/www/lifeos
-git clone https://github.com/AndreaLucenti/lifeos.git /opt/lifeos/repo
+git clone https://github.com/AndreaLucenti/LifeOS.git /opt/lifeos/repo
 install -m 644 /opt/lifeos/repo/server/accesso.py /opt/lifeos-accesso/accesso.py
 install -m 755 /opt/lifeos/repo/server/aggiorna.sh /opt/lifeos/aggiorna.sh
 install -m 644 /opt/lifeos/repo/index.html /var/www/lifeos/index.html

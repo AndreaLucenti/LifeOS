@@ -8,12 +8,12 @@
 <script>
 /* App installabile: solo sul proprio server (c'è il profilo), non dentro claude.ai */
 if(window.LIFEOS_PROFILO){for(const[r,h,x]of[['manifest','manifest.webmanifest'],['icon','icons/favicon-32.png','32x32'],['apple-touch-icon','icons/apple-touch-icon.png']]){const l=document.createElement('link');l.rel=r;l.href=h;if(x)l.sizes=x;document.head.append(l)}
-  for(const[n,c]of[['theme-color','#0b0d14'],['apple-mobile-web-app-capable','yes'],['mobile-web-app-capable','yes'],['apple-mobile-web-app-status-bar-style','black-translucent'],['apple-mobile-web-app-title','Life OS']]){const m=document.createElement('meta');m.name=n;m.content=c;document.head.append(m)}}
+  for(const[n,c]of[['theme-color','#06070b'],['apple-mobile-web-app-capable','yes'],['mobile-web-app-capable','yes'],['apple-mobile-web-app-status-bar-style','black-translucent'],['apple-mobile-web-app-title','Life OS']]){const m=document.createElement('meta');m.name=n;m.content=c;document.head.append(m)}}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Manrope:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b0d14;--deep:#07080d;--s1:#11141c;--s2:#1a1e28;--s3:#232836;--track:#1f2430;--ink:#eef0f5;--mut:#a3a9b8;--dim:#7a8296;--ac:#aab5ff;--on-ac:#0b0d14;--line:rgba(238,240,245,.08);--line2:rgba(238,240,245,.14);--pos:#4cc38a;--neg:#ec6a6e;--warn:var(--neg);--ease:cubic-bezier(.2,.8,.2,1)}
+:root{color-scheme:dark;--bg:#06070b;--deep:#040509;--s1:#131722;--s2:#1b2029;--s3:#252a37;--track:#20252f;--lift:0 1px 2px rgba(0,0,0,.5),0 12px 32px -16px rgba(0,0,0,.85);--ink:#eef0f5;--mut:#a3a9b8;--dim:#7a8296;--ac:#aab5ff;--on-ac:#0b0d14;--line:rgba(238,240,245,.09);--line2:rgba(238,240,245,.14);--pos:#4cc38a;--neg:#ec6a6e;--warn:var(--neg);--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:400 16px/1.5 Manrope,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:hidden}
@@ -25,12 +25,12 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;justify-cont
 h1{font:600 clamp(32px,4vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0}
 h1::first-letter{text-transform:uppercase}
 h1 small{display:block;font:500 14px/1.4 Manrope,sans-serif;color:var(--dim);margin-top:4px}
-nav{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--s1);border:1px solid var(--line);overflow-x:auto;max-width:100%}
+nav{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--s1);border:1px solid var(--line);box-shadow:var(--lift);overflow-x:auto;max-width:100%}
 nav a{flex:none;padding:8px 12px;border-radius:8px;color:var(--mut);text-decoration:none;font-weight:500;font-size:15px;min-height:40px;display:flex;align-items:center;transition:background-color .15s var(--ease),color .15s var(--ease)}
 nav a:hover{color:var(--ink)}
 nav a.on{background:var(--s3);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
 .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
-.c{grid-column:span 12;background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:20px;position:relative}
+.c{grid-column:span 12;background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:20px;position:relative;box-shadow:var(--lift)}
 .s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}
 @media(max-width:1000px){.s3,.s4,.s5{grid-column:span 6}.s6,.s7,.s8{grid-column:span 12}}
 @media(max-width:620px){.s3,.s4,.s5,.s6,.s7,.s8{grid-column:span 12}.c{padding:16px}}

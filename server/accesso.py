@@ -262,7 +262,7 @@ def csrf(token: str) -> str:
 
 
 CSS = """
-:root{--bg:#0b0d14;--deep:#07080d;--surface:#11141c;--line:rgba(238,240,245,.08);--line2:rgba(238,240,245,.14);--fg:#eef0f5;--muted:#a3a9b8;--acc:#aab5ff;--acc-2:#aab5ff;
+:root{--bg:#06070b;--deep:#040509;--surface:#131722;--line:rgba(238,240,245,.08);--line2:rgba(238,240,245,.14);--fg:#eef0f5;--muted:#a3a9b8;--acc:#aab5ff;--acc-2:#aab5ff;
   --r:10px;--ko:#ec6a6e;--kob:rgba(229,72,77,.14);--ok:#4cc38a;--okb:rgba(76,195,138,.14);color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);
@@ -276,7 +276,8 @@ a{color:var(--acc)}
 main{max-width:24rem;min-height:100vh;min-height:100svh;justify-content:center;padding-top:40px}
 main.largo{max-width:44rem;min-height:0;justify-content:flex-start}
 form.box,.box{display:flex;flex-direction:column;gap:16px;background:var(--surface);
-  border:1px solid var(--line);border-radius:16px;padding:20px}
+  border:1px solid var(--line);border-radius:16px;padding:20px;
+  box-shadow:0 1px 2px rgba(0,0,0,.5),0 12px 32px -16px rgba(0,0,0,.85)}
 .box h2{margin:0;font-size:1.1rem;font-weight:500}
 label{display:flex;flex-direction:column;gap:6px;font-weight:500;font-size:.875rem}
 input[type=text],input[type=password]{font:inherit;font-size:1rem;color:var(--fg);background:var(--deep);
@@ -317,7 +318,7 @@ def pagina(titolo: str, corpo: str, h1: str | None = None, largo: bool = False, 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0b0d14">
+<meta name="theme-color" content="#06070b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%23aab5ff' stroke-width='2.5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Manrope:wght@500;700&display=swap">
 <title>{E(titolo)} · Life OS</title>

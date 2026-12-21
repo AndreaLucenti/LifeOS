@@ -91,6 +91,15 @@ html.lenis,html.lenis body{height:auto}.lenis:not(.lenis-autoToggle).lenis-stopp
 .glass .wv path{fill:var(--ac)}
 @keyframes wv{to{translate:-50% 0}}
 /* sfondo: puntini da quaderno e una luce che si sposta piano */
+/* passaggio del mouse: sulle card una luce che segue il puntatore (idea di SpotlightCard, React Bits) e il bordo più chiaro;
+   nel menu un fondo leggero che scivola sotto la scheda indicata */
+@property --spa{syntax:'<number>';inherits:false;initial-value:0}
+@media(hover:hover) and (pointer:fine){
+  .c{background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),rgba(170,181,255,calc(.07*var(--spa))),transparent 70%),var(--s1);transition:--spa .3s var(--ease),border-color .2s var(--ease)}
+  .c:hover{--spa:1;border-color:var(--line2)}
+  body.dragging .c{--spa:0}
+}
+#navhov{position:absolute;left:0;top:0;border-radius:8px;background:rgba(238,240,245,.06);pointer-events:none;opacity:0;visibility:hidden}
 #bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 .sleepbars{display:flex;align-items:flex-end;gap:8px;height:76px;margin-top:12px}
 .sleepbars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
@@ -218,7 +227,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 <div class="wrap">
 <header>
   <h1 id="hello">Life OS<small id="today-l">&nbsp;</small></h1>
-  <nav id="nav"><span id="navind" aria-hidden="true"></span>
+  <nav id="nav"><span id="navhov" aria-hidden="true"></span><span id="navind" aria-hidden="true"></span>
     <a href="#oggi" data-v="oggi">Oggi</a>
     <a href="#settimana" data-v="settimana">Settimana</a>
     <a href="#finanze" data-v="finanze">Finanze</a>
@@ -783,6 +792,13 @@ function blurIn(h){
     else gsap.to(el,{x:0,autoAlpha:1,duration:.4,ease:'back.out(2)'})};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
 })();
+// passaggio del mouse: posizione della luce sulla card e fondo sotto la scheda del menu
+document.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||dd)return;const c=e.target.closest?.('#main .c');if(!c)return;
+  const r=c.getBoundingClientRect();c.style.setProperty('--mx',e.clientX-r.left+'px');c.style.setProperty('--my',e.clientY-r.top+'px')},{passive:true});
+$('#nav').addEventListener('pointerover',e=>{const a=e.target.closest('nav a');if(e.pointerType!=='mouse'||!a||!G()||dd)return;
+  const v={x:a.offsetLeft,y:a.offsetTop,width:a.offsetWidth,height:a.offsetHeight},h=$('#navhov');
+  gsap.getProperty(h,'autoAlpha')>0&&!RM?gsap.to(h,{...v,duration:.3,overwrite:true}):(gsap.set(h,v),gsap.to(h,{autoAlpha:1,duration:RM?0:.2,overwrite:true}))});
+$('#nav').addEventListener('pointerleave',()=>{if(G())gsap.to('#navhov',{autoAlpha:0,duration:RM?0:.2,overwrite:true})});
 function popIn(el){if(G()&&!RM)gsap.fromTo(el,{y:12,scale:.98,autoAlpha:0},{y:0,scale:1,autoAlpha:1,duration:.3,clearProps:'transform,opacity,visibility'})}
 // numeri: il primo testo dell'elemento («1.250 €», «7.5», «58%»)
 const NUMSEL='.big,.kpi b,.nums b,.streak .n,.ring text,.wrow .v';

@@ -160,6 +160,15 @@ dialog label{display:block;font-size:13.5px;color:var(--mut);margin:10px 0 4px;f
 .tx .dd{font:700 20px/1 "Barlow Condensed",sans-serif;text-align:center}
 .tx .dd small{display:block;font:500 10.5px "JetBrains Mono",monospace;color:var(--dim)}
 .tx b{font-weight:800;white-space:nowrap}
+/* drag & drop di riquadri e schede */
+.grip{position:absolute;top:3px;left:50%;transform:translateX(-50%);width:44px;height:16px;border:0;padding:0;background:none;cursor:grab;touch-action:none;display:grid;place-items:center;opacity:.35;z-index:2}
+.grip::before{content:"";width:22px;height:4px;border-radius:4px;background:var(--mut)}
+.c:hover>.grip,.grip:focus-visible{opacity:.9}
+.c.drag{opacity:.55;outline:2px dashed var(--ac);outline-offset:3px}
+.c.drag>.grip{cursor:grabbing}
+nav a{touch-action:pan-x;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+nav a.drag{outline:2px dashed var(--ac);opacity:.7}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2358;border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;z-index:20;box-shadow:0 10px 30px #000}
 .ring text{font:700 34px "Barlow Condensed",sans-serif;fill:var(--ink)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -656,6 +665,8 @@ views.io=()=>{
     :`<p class="sm" id="inst-p">Apri questa pagina dall'app desktop di Claude per installarla come app sul computer, con la sua finestra e la sua icona.</p>`}
     <div class="row">${P?'':'<button class="btn pri" data-a="install" id="inst" hidden>Installa come app desktop</button>'}${P?'<button class="btn pri" data-a="dl">Scarica backup</button>':''}<button class="btn" data-a="copy">Copia backup</button><button class="btn" data-a="restore">Ripristina backup</button></div>
     <p class="sm mut">Il backup contiene tutto: impostazioni, ogni giorno registrato, agenda, finanze, obiettivi, mappe e note.</p>
+    <p class="sm" style="margin-bottom:6px"><b>Disposizione.</b> Trascina la lineetta in cima a un riquadro per spostarlo; trascina una scheda del menu in alto per cambiarne l'ordine (sul telefono tienila premuta un attimo).</p>
+    <button class="btn" data-a="layout-reset">Ripristina la disposizione originale</button>
     <p class="sm mut" style="margin-bottom:0">Le aree della ruota della vita diventano anche le categorie degli obiettivi dell'anno.</p>
   </section></div>`;
 };
@@ -664,12 +675,14 @@ views.io=()=>{
 function render(){
   const ae=document.activeElement,aid=ae?.id,sel=ae&&'selectionStart' in ae?[ae.selectionStart,ae.selectionEnd]:null;
   const v=views[view]?view:'oggi';
-  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
   const c=get('cfg'),n=new Date(),h=n.getHours();
+  orderNav(c);
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
   $('#hello').firstChild.nodeValue=(h<5?'Buonanotte':h<13?'Buongiorno':h<18?'Buon pomeriggio':'Buonasera')+(c.name?', '+c.name:'');
   $('#today-l').textContent=n.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   $('#nav-anno').textContent=goalYear();
   $('#main').innerHTML=views[v]();
+  orderCards(v,c);
   if(v==='ruota')drawWheel();
   if(v==='mappe')drawMap();
   if(v==='io'&&!P)initInstall();
@@ -727,6 +740,7 @@ document.addEventListener('click',async e=>{
      if(a==='dl'){const u=URL.createObjectURL(new Blob([txt],{type:'application/json'}));const l=document.createElement('a');l.href=u;l.download=`lifeos-backup-${today()}.json`;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return}
      try{await navigator.clipboard.writeText(txt);toast('Backup completo copiato negli appunti')}catch{toast('Copia non consentita in questa finestra')}return}
    case'restore':return restoreDialog();
+   case'layout-reset':{const old={layout:c.layout,nav:c.nav};delete c.layout;delete c.nav;save('cfg');toast('Disposizione originale ripristinata',()=>{Object.assign(c,old);save('cfg')});break}
   }
   render();
 });
@@ -898,6 +912,66 @@ function restoreDialog(){
     toast(`Ripristinati ${ks.length} elementi`,()=>{ks.forEach(k=>{mem[k]=prev[k];save(k)})});
   };
 }
+
+/* ---------- drag & drop: riquadri di ogni pagina e schede del menu ----------
+   L'ordine sta in cfg.layout[pagina] (id dei riquadri, «pagina:n» = posizione originale) e in cfg.nav. */
+const cardBox=()=>document.querySelector('#main>.grid,#main>.notes');
+function orderCards(v,c){
+  const box=cardBox();if(!box)return;
+  const cards=[...box.children].filter(x=>x.classList.contains('c'));
+  cards.forEach((x,i)=>{x.dataset.card=v+':'+i;const g=document.createElement('button');g.className='grip';g.type='button';g.setAttribute('aria-label','Sposta il riquadro (trascina, oppure frecce)');x.prepend(g)});
+  const ord=c.layout?.[v];if(!Array.isArray(ord))return;
+  const pos=id=>{const i=ord.indexOf(id);return i<0?ord.length+ +id.split(':')[1]:i};
+  cards.sort((a,b)=>pos(a.dataset.card)-pos(b.dataset.card)).forEach(x=>box.append(x));
+}
+function orderNav(c){
+  const nav=$('#nav');if(!Array.isArray(c.nav))return;
+  const pos=v=>{const i=c.nav.indexOf(v);return i<0?99:i};
+  [...nav.children].sort((a,b)=>pos(a.dataset.v)-pos(b.dataset.v)).forEach(a=>nav.append(a));
+}
+function saveCards(){const c=get('cfg');(c.layout||(c.layout={}))[view]=[...cardBox().children].map(x=>x.dataset.card).filter(Boolean);save('cfg')}
+function saveNav(){const c=get('cfg');c.nav=[...$('#nav').children].map(a=>a.dataset.v);save('cfg')}
+// sposta el verso il punto (x,y) tra i fratelli: prima o dopo quello sotto il puntatore
+function moveTo(el,x,y,sel){
+  el.style.pointerEvents='none';const under=document.elementFromPoint(x,y)?.closest(sel);el.style.pointerEvents='';
+  if(!under||under===el||under.parentElement!==el.parentElement)return;
+  const sib=[...el.parentElement.children];
+  if(sib.indexOf(el)<sib.indexOf(under))under.after(el);else under.before(el);
+}
+let dd=null;
+document.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip');
+  if(g){e.preventDefault();const card=g.parentElement;dd={kind:'card',el:card,id:e.pointerId,on:true};card.classList.add('drag');document.body.classList.add('dragging');g.setPointerCapture(e.pointerId);return}
+  const a=e.target.closest('nav a');
+  if(a&&e.button===0){dd={kind:'nav',el:a,id:e.pointerId,x0:e.clientX,y0:e.clientY,on:false,
+    t:e.pointerType==='mouse'?0:setTimeout(()=>{if(dd&&dd.el===a){dd.on=true;a.classList.add('drag');document.body.classList.add('dragging');try{a.setPointerCapture(dd.id)}catch{}navigator.vibrate?.(15)}},450)}}
+});
+document.addEventListener('pointermove',e=>{
+  if(!dd||e.pointerId!==dd.id)return;
+  if(dd.kind==='nav'&&!dd.on){
+    const far=Math.hypot(e.clientX-dd.x0,e.clientY-dd.y0)>6;
+    if(far&&e.pointerType==='mouse'){dd.on=true;dd.el.classList.add('drag');document.body.classList.add('dragging');try{dd.el.setPointerCapture(dd.id)}catch{}}
+    else if(far){clearTimeout(dd.t);dd=null;return}   // sul telefono: scorrimento del menu
+    else return;
+  }
+  e.preventDefault();
+  if(dd.kind==='card'){moveTo(dd.el,e.clientX,e.clientY,'.c[data-card]');if(e.clientY<60)scrollBy(0,-12);else if(e.clientY>innerHeight-60)scrollBy(0,12)}
+  else moveTo(dd.el,e.clientX,dd.el.getBoundingClientRect().top+dd.el.offsetHeight/2,'nav a');
+},{passive:false});
+function endDrag(){
+  if(!dd)return;const d=dd;dd=null;clearTimeout(d.t);if(!d.on)return;
+  d.el.classList.remove('drag');document.body.classList.remove('dragging');
+  if(d.kind==='card')saveCards();else{saveNav();d.el.addEventListener('click',ev=>ev.preventDefault(),{once:true,capture:true})}
+}
+document.addEventListener('dragstart',e=>{if(e.target.closest?.('nav a'))e.preventDefault()});
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+document.addEventListener('contextmenu',e=>{if(e.target.closest('nav a')&&dd)e.preventDefault()});
+// da tastiera: focus sulla maniglia e frecce
+document.addEventListener('keydown',e=>{
+  const g=e.target.closest?.('.grip');if(!g||!/^Arrow(Up|Left|Down|Right)$/.test(e.key))return;e.preventDefault();
+  const card=g.parentElement,back=/Up|Left/.test(e.key);const o=back?card.previousElementSibling:card.nextElementSibling;
+  if(!o)return;back?o.before(card):o.after(card);saveCards();g.focus();
+});
 
 /* ---------- desktop install ---------- */
 async function initInstall(){

@@ -160,15 +160,20 @@ dialog label{display:block;font-size:13.5px;color:var(--mut);margin:10px 0 4px;f
 .tx .dd{font:700 20px/1 "Barlow Condensed",sans-serif;text-align:center}
 .tx .dd small{display:block;font:500 10.5px "JetBrains Mono",monospace;color:var(--dim)}
 .tx b{font-weight:800;white-space:nowrap}
-/* drag & drop di riquadri e schede */
+/* drag & drop di riquadri e schede, in stile home del telefono */
 .grip{position:absolute;top:3px;left:50%;transform:translateX(-50%);width:44px;height:16px;border:0;padding:0;background:none;cursor:grab;touch-action:none;display:grid;place-items:center;opacity:.35;z-index:2}
 .grip::before{content:"";width:22px;height:4px;border-radius:4px;background:var(--mut)}
 .c:hover>.grip,.grip:focus-visible{opacity:.9}
-.c.drag{opacity:.55;outline:2px dashed var(--ac);outline-offset:3px}
-.c.drag>.grip{cursor:grabbing}
+.c{-webkit-touch-callout:none}
+.c.lift{position:fixed!important;margin:0;z-index:50;pointer-events:none;transform-origin:center;transition:box-shadow .2s,scale .2s;scale:1.03;box-shadow:inset 0 1px 0 var(--hi),0 30px 60px -10px rgba(0,0,0,.8),0 0 0 1.5px rgba(170,181,255,.55)}
+.c.lift.drop{transition:transform .22s cubic-bezier(.2,.8,.2,1),scale .22s,box-shadow .22s;scale:1}
+.ph{border:2px dashed rgba(170,181,255,.35);border-radius:22px;background:rgba(120,135,255,.06)}
+body.dragging .c:not(.lift){transition:opacity .2s;opacity:.85}
 nav a{touch-action:pan-x;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
-nav a.drag{outline:2px dashed var(--ac);opacity:.7}
-body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important}
+nav a.lift{position:relative;z-index:3;box-shadow:0 8px 20px -6px #000,0 0 0 1.5px rgba(170,181,255,.6);background:rgba(60,70,140,.9);color:var(--ink)}
+nav a.lift.drop{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+@media(prefers-reduced-motion:reduce){.c.lift,.c.lift.drop,nav a.lift.drop{transition:none}}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2358;border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;z-index:20;box-shadow:0 10px 30px #000}
 .ring text{font:700 34px "Barlow Condensed",sans-serif;fill:var(--ink)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -665,7 +670,7 @@ views.io=()=>{
     :`<p class="sm" id="inst-p">Apri questa pagina dall'app desktop di Claude per installarla come app sul computer, con la sua finestra e la sua icona.</p>`}
     <div class="row">${P?'':'<button class="btn pri" data-a="install" id="inst" hidden>Installa come app desktop</button>'}${P?'<button class="btn pri" data-a="dl">Scarica backup</button>':''}<button class="btn" data-a="copy">Copia backup</button><button class="btn" data-a="restore">Ripristina backup</button></div>
     <p class="sm mut">Il backup contiene tutto: impostazioni, ogni giorno registrato, agenda, finanze, obiettivi, mappe e note.</p>
-    <p class="sm" style="margin-bottom:6px"><b>Disposizione.</b> Trascina la lineetta in cima a un riquadro per spostarlo; trascina una scheda del menu in alto per cambiarne l'ordine (sul telefono tienila premuta un attimo).</p>
+    <p class="sm" style="margin-bottom:6px"><b>Disposizione.</b> Tieni premuto un riquadro (o trascina la lineetta in cima) e spostalo dove vuoi: gli altri gli fanno spazio, come sulla home del telefono. Le schede del menu in alto si spostano allo stesso modo.</p>
     <button class="btn" data-a="layout-reset">Ripristina la disposizione originale</button>
     <p class="sm mut" style="margin-bottom:0">Le aree della ruota della vita diventano anche le categorie degli obiettivi dell'anno.</p>
   </section></div>`;
@@ -932,46 +937,107 @@ function orderNav(c){
 }
 function saveCards(){const c=get('cfg');(c.layout||(c.layout={}))[view]=[...cardBox().children].map(x=>x.dataset.card).filter(Boolean);save('cfg')}
 function saveNav(){const c=get('cfg');c.nav=[...$('#nav').children].map(a=>a.dataset.v);save('cfg')}
-// sposta el verso il punto (x,y) tra i fratelli: prima o dopo quello sotto il puntatore
-function moveTo(el,x,y,sel){
-  el.style.pointerEvents='none';const under=document.elementFromPoint(x,y)?.closest(sel);el.style.pointerEvents='';
-  if(!under||under===el||under.parentElement!==el.parentElement)return;
-  const sib=[...el.parentElement.children];
-  if(sib.indexOf(el)<sib.indexOf(under))under.after(el);else under.before(el);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// FLIP: misura, cambia l'ordine, poi anima ogni elemento dalla vecchia posizione alla nuova
+function flip(els,mutate){
+  const r=new Map(els.map(e=>[e,e.getBoundingClientRect()]));mutate();if(RM)return;
+  els.forEach(e=>{const a=r.get(e),b=e.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;
+    if(Math.abs(dx)>.5||Math.abs(dy)>.5)e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'})});
 }
-let dd=null;
+const NOPRESS='input,textarea,select,button:not(.grip),a,label,.ev,.col,[contenteditable],#wheel,.mapbox,.segs,.chips';
+let dd=null,press=null;
+function startCard(card,x,y,pid){
+  const r=card.getBoundingClientRect(),ph=document.createElement('div');
+  ph.className=[...card.classList].filter(k=>/^s\d$/.test(k)).join(' ')+' ph';ph.style.height=r.height+'px';
+  if(!ph.className.match(/s\d/))ph.style.gridColumn='span 12';
+  card.before(ph);
+  Object.assign(card.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+  card.classList.add('lift');document.body.classList.add('dragging');document.documentElement.style.overflowAnchor='none';navigator.vibrate?.(12);
+  dd={kind:'card',el:card,ph,pid,r,gx:x-r.left,gy:y-r.top,x,y,t:0};moveCard(x,y);autoScroll();
+}
+function moveCard(x,y){
+  const d=dd;d.x=x;d.y=y;d.el.style.transform=`translate(${x-d.gx-d.r.left}px,${y-d.gy-d.r.top}px)`;
+  if(performance.now()-d.t<200)return;   // lascia finire l'animazione prima di un altro spostamento
+  const t=document.elementFromPoint(x,y)?.closest('.c[data-card]');
+  if(!t||t===d.el||t.parentElement!==d.ph.parentElement)return;
+  const b=t.getBoundingClientRect(),p=d.ph.getBoundingClientRect();
+  const row=Math.min(b.bottom,p.bottom)-Math.max(b.top,p.top)>Math.min(b.height,p.height)/2;
+  const after=row?x>b.left+b.width/2:y>b.top+b.height/2;
+  if((after?t.nextElementSibling:t.previousElementSibling)===d.ph)return;
+  const items=[...d.ph.parentElement.children].filter(e=>e!==d.el);
+  flip(items,()=>after?t.after(d.ph):t.before(d.ph));d.t=performance.now();
+}
+function autoScroll(){
+  if(!dd||dd.kind!=='card')return;
+  const e=48,v=dd.y<e?-(e-dd.y)/3:dd.y>innerHeight-e?(dd.y-innerHeight+e)/3:0;
+  if(v){scrollBy(0,v);moveCard(dd.x,dd.y)}
+  requestAnimationFrame(autoScroll);
+}
+function dropCard(){
+  const d=dd;dd=null;const p=d.ph.getBoundingClientRect();
+  const done=()=>{d.ph.replaceWith(d.el);d.el.classList.remove('lift','drop');['left','top','width','height','transform'].forEach(k=>d.el.style[k]='');document.body.classList.remove('dragging');document.documentElement.style.overflowAnchor='';saveCards()};
+  if(RM)return done();
+  d.el.classList.add('drop');d.el.style.transform=`translate(${p.left-d.r.left}px,${p.top-d.r.top}px)`;setTimeout(done,230);
+}
+// schede del menu: la scheda segue il dito in orizzontale, le altre si spostano
+function navX(el){const t=el.style.transform;el.style.transform='none';const l=el.getBoundingClientRect().left;el.style.transform=t;return l}
+function startNav(a,x,pid){
+  const l=a.getBoundingClientRect().left;dd={kind:'nav',el:a,pid,gx:x-l,on:true};
+  a.classList.add('lift');document.body.classList.add('dragging');try{a.setPointerCapture(pid)}catch{}navigator.vibrate?.(12);
+}
+function moveNav(x){
+  const d=dd,a=d.el,nav=a.parentElement;a.style.transform=`translateX(${x-d.gx-navX(a)}px)`;
+  const r=nav.getBoundingClientRect();a.style.pointerEvents='none';
+  const t=document.elementFromPoint(clamp(x,r.left+2,r.right-2),r.top+r.height/2)?.closest('nav a');a.style.pointerEvents='';
+  if(!t||t===a)return;const b=t.getBoundingClientRect(),after=x>b.left+b.width/2;
+  if((after?t.nextElementSibling:t.previousElementSibling)===a)return;
+  flip([...nav.children].filter(e=>e!==a),()=>after?t.after(a):t.before(a));
+  a.style.transform=`translateX(${x-d.gx-navX(a)}px)`;
+}
+function dropNav(){
+  const a=dd.el;dd=null;a.classList.add('drop');a.style.transform='none';
+  setTimeout(()=>{a.classList.remove('lift','drop');a.style.transform='';document.body.classList.remove('dragging')},RM?0:210);
+  saveNav();a.addEventListener('click',ev=>ev.preventDefault(),{once:true,capture:true});
+}
 document.addEventListener('pointerdown',e=>{
+  if(dd||e.button>0)return;
   const g=e.target.closest('.grip');
-  if(g){e.preventDefault();const card=g.parentElement;dd={kind:'card',el:card,id:e.pointerId,on:true};card.classList.add('drag');document.body.classList.add('dragging');g.setPointerCapture(e.pointerId);return}
-  const a=e.target.closest('nav a');
-  if(a&&e.button===0){dd={kind:'nav',el:a,id:e.pointerId,x0:e.clientX,y0:e.clientY,on:false,
-    t:e.pointerType==='mouse'?0:setTimeout(()=>{if(dd&&dd.el===a){dd.on=true;a.classList.add('drag');document.body.classList.add('dragging');try{a.setPointerCapture(dd.id)}catch{}navigator.vibrate?.(15)}},450)}}
+  if(g){e.preventDefault();startCard(g.parentElement,e.clientX,e.clientY,e.pointerId);return}
+  const a=e.target.closest('nav a'),card=e.target.closest('.c[data-card]');
+  if(!a&&(!card||e.target.closest(NOPRESS)))return;
+  // pressione lunga (riquadri e schede) o, col mouse, trascinamento della scheda
+  press={a,card,pid:e.pointerId,type:e.pointerType,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,
+    t:setTimeout(()=>{const p=press;press=null;if(!p)return;getSelection()?.removeAllRanges();
+      if(p.a)startNav(p.a,p.x,p.pid);else startCard(p.card,p.x,p.y,p.pid)},a?420:380)};
 });
 document.addEventListener('pointermove',e=>{
-  if(!dd||e.pointerId!==dd.id)return;
-  if(dd.kind==='nav'&&!dd.on){
-    const far=Math.hypot(e.clientX-dd.x0,e.clientY-dd.y0)>6;
-    if(far&&e.pointerType==='mouse'){dd.on=true;dd.el.classList.add('drag');document.body.classList.add('dragging');try{dd.el.setPointerCapture(dd.id)}catch{}}
-    else if(far){clearTimeout(dd.t);dd=null;return}   // sul telefono: scorrimento del menu
-    else return;
+  if(press&&e.pointerId===press.pid){
+    press.x=e.clientX;press.y=e.clientY;
+    if(Math.hypot(e.clientX-press.x0,e.clientY-press.y0)>8){
+      const p=press;clearTimeout(p.t);press=null;
+      if(p.a&&p.type==='mouse'){startNav(p.a,p.x0,p.pid);moveNav(e.clientX)}   // col mouse basta trascinare
+    }
+    return;
   }
+  if(!dd||e.pointerId!==dd.pid)return;
   e.preventDefault();
-  if(dd.kind==='card'){moveTo(dd.el,e.clientX,e.clientY,'.c[data-card]');if(e.clientY<60)scrollBy(0,-12);else if(e.clientY>innerHeight-60)scrollBy(0,12)}
-  else moveTo(dd.el,e.clientX,dd.el.getBoundingClientRect().top+dd.el.offsetHeight/2,'nav a');
+  if(dd.kind==='card')moveCard(e.clientX,e.clientY);else moveNav(e.clientX);
 },{passive:false});
-function endDrag(){
-  if(!dd)return;const d=dd;dd=null;clearTimeout(d.t);if(!d.on)return;
-  d.el.classList.remove('drag');document.body.classList.remove('dragging');
-  if(d.kind==='card')saveCards();else{saveNav();d.el.addEventListener('click',ev=>ev.preventDefault(),{once:true,capture:true})}
+// durante il trascinamento col dito la pagina non scorre
+document.addEventListener('touchmove',e=>{if(dd)e.preventDefault()},{passive:false});
+function endPointer(e){
+  if(press&&e.pointerId===press.pid){clearTimeout(press.t);press=null}
+  if(!dd||e.pointerId!==dd.pid)return;
+  dd.kind==='card'?dropCard():dropNav();
 }
+document.addEventListener('pointerup',endPointer);document.addEventListener('pointercancel',endPointer);
 document.addEventListener('dragstart',e=>{if(e.target.closest?.('nav a'))e.preventDefault()});
-document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
-document.addEventListener('contextmenu',e=>{if(e.target.closest('nav a')&&dd)e.preventDefault()});
+document.addEventListener('contextmenu',e=>{if(dd||press)e.preventDefault()});
 // da tastiera: focus sulla maniglia e frecce
 document.addEventListener('keydown',e=>{
   const g=e.target.closest?.('.grip');if(!g||!/^Arrow(Up|Left|Down|Right)$/.test(e.key))return;e.preventDefault();
   const card=g.parentElement,back=/Up|Left/.test(e.key);const o=back?card.previousElementSibling:card.nextElementSibling;
-  if(!o)return;back?o.before(card):o.after(card);saveCards();g.focus();
+  if(!o)return;flip([...card.parentElement.children],()=>back?o.before(card):o.after(card));saveCards();g.focus();
 });
 
 /* ---------- desktop install ---------- */
@@ -1009,7 +1075,7 @@ function start(data){
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 const ro=new ResizeObserver(()=>{if(view==='mappe'&&!editNode)drawMap()});ro.observe(document.body);
-setInterval(()=>{if(view!=='mappe'&&!document.activeElement?.matches('input,textarea')&&!$('#dlg').open)render()},5*60*1000);
+setInterval(()=>{if(view!=='mappe'&&!dd&&!document.activeElement?.matches('input,textarea')&&!$('#dlg').open)render()},5*60*1000);
 }
 </script>
 </body>

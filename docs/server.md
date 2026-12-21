@@ -80,19 +80,13 @@ collegato (smette); altro o rete assente: ritenta ogni 10 s.
 ## Prima installazione (come root)
 
 ```bash
-useradd --system --no-create-home --shell /usr/sbin/nologin lifeosacc
-install -d -m 700 -o lifeosacc -g lifeosacc /etc/lifeos-accesso
-install -d -m 755 /opt/lifeos /opt/lifeos-accesso /var/www/lifeos
 git clone https://github.com/AndreaLucenti/LifeOS.git /opt/lifeos/repo
-install -m 644 /opt/lifeos/repo/server/accesso.py /opt/lifeos-accesso/accesso.py
-install -m 755 /opt/lifeos/repo/server/aggiorna.sh /opt/lifeos/aggiorna.sh
-install -m 644 /opt/lifeos/repo/index.html /var/www/lifeos/index.html
-install -m 644 /opt/lifeos/repo/server/lifeos-accesso.service /etc/systemd/system/
-ACCESSO_UTENTI=/etc/lifeos-accesso/utenti.json python3 /opt/lifeos-accesso/accesso.py aggiungi luce
-ACCESSO_UTENTI=/etc/lifeos-accesso/utenti.json python3 /opt/lifeos-accesso/accesso.py admin luce
-chown lifeosacc:lifeosacc /etc/lifeos-accesso/utenti.json
-systemctl daemon-reload && systemctl enable --now lifeos-accesso
+sh /opt/lifeos/repo/server/installa.sh luce
 ```
+
+`server/installa.sh` crea l'utente di sistema `lifeosacc` e le cartelle, installa servizio, pagina e `aggiorna.sh`,
+crea il primo utente come amministratore (chiede la password) e avvia `lifeos-accesso`. Si può rilanciare:
+non tocca utenti e dati già presenti.
 
 Poi aggiungi il blocco di `server/Caddyfile.lifeos` a `/etc/caddy/Caddyfile` (prima un backup `.bak-<data>`),
 crea il record DNS `lifeos` su Cloudflare come per `abisso`, e `systemctl reload caddy`.

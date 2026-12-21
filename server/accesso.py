@@ -262,44 +262,45 @@ def csrf(token: str) -> str:
 
 
 CSS = """
-:root{--bg:#060916;--surface:#141936;--line:#2b3266;--fg:#eef0ff;--muted:#8b91bb;--acc:#aab5ff;--acc-2:#aab5ff;
-  --r:12px;--ko:#ff8a7a;--kob:rgba(215,71,58,.16);--ok:#8cc97a;--okb:rgba(140,201,122,.14);color-scheme:dark}
+:root{--bg:#0b0d14;--deep:#07080d;--surface:#11141c;--line:rgba(238,240,245,.08);--line2:rgba(238,240,245,.14);--fg:#eef0f5;--muted:#a3a9b8;--acc:#aab5ff;--acc-2:#aab5ff;
+  --r:10px;--ko:#ec6a6e;--kob:rgba(229,72,77,.14);--ok:#4cc38a;--okb:rgba(76,195,138,.14);color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(120% 80% at 20% -10%,#1d2660 0%,#060916 60%) fixed,#060916;color:var(--fg);
+body{margin:0;background:var(--bg);color:var(--fg);
   font-family:Manrope,"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.5}
-main{margin:0 auto;padding:24px 18px;display:flex;flex-direction:column;gap:16px;width:100%}
+main{margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:16px;width:100%}
 a{color:var(--acc)}
-.brand{display:flex;align-items:center;gap:14px}
-.brand h1{margin:0;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-size:2.2rem;line-height:1.05;color:var(--fg)}
-.kicker{margin:0;font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{margin:0;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;font-size:2.2rem;line-height:1.05;color:var(--fg)}
+.kicker{margin:0;font-size:.875rem;color:var(--muted)}
 .nota{color:var(--muted)}
 main{max-width:24rem;min-height:100vh;min-height:100svh;justify-content:center;padding-top:40px}
 main.largo{max-width:44rem;min-height:0;justify-content:flex-start}
-form.box,.box{display:flex;flex-direction:column;gap:14px;background:linear-gradient(180deg,rgba(44,50,92,.55),rgba(16,19,38,.72));
-  border:1px solid var(--line);border-radius:22px;padding:20px}
-.box h2{margin:0;font-size:1.1rem}
-label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.92rem}
-input[type=text],input[type=password]{font:inherit;font-size:1rem;color:var(--fg);background:var(--bg);
-  border:1px solid var(--line);border-radius:var(--r);padding:11px 12px;width:100%;box-sizing:border-box}
-input:focus{outline:3px solid var(--acc-2);outline-offset:1px;border-color:transparent}
+form.box,.box{display:flex;flex-direction:column;gap:16px;background:var(--surface);
+  border:1px solid var(--line);border-radius:16px;padding:20px}
+.box h2{margin:0;font-size:1.1rem;font-weight:500}
+label{display:flex;flex-direction:column;gap:6px;font-weight:500;font-size:.875rem}
+input[type=text],input[type=password]{font:inherit;font-size:1rem;color:var(--fg);background:var(--deep);
+  border:1px solid var(--line);border-radius:var(--r);padding:12px;width:100%;box-sizing:border-box}
+input:focus{outline:2px solid var(--acc-2);outline-offset:2px;border-color:var(--line2)}
 .ricorda{flex-direction:row;align-items:center;gap:10px;font-weight:400}
 .ricorda input{width:20px;height:20px;accent-color:var(--acc)}
-.btn{font:inherit;font-weight:700;color:#fff;border:0;cursor:pointer;padding:12px 16px;border-radius:var(--r);
-  background:linear-gradient(180deg,#8d9bff,#5f6fe6);color:#fff;text-decoration:none;text-align:center;display:inline-block}
-.btn:hover{filter:brightness(1.08)}
-.btn.sec{background:var(--bg);color:var(--fg);border:1px solid var(--line);font-weight:600}
-.btn.ko{background:var(--kob);color:var(--ko);border:1px solid var(--ko);font-weight:600}
+.btn{font:inherit;font-weight:500;border:0;cursor:pointer;padding:12px 16px;border-radius:var(--r);
+  background:var(--acc);color:#0b0d14;text-decoration:none;text-align:center;display:inline-block}
+.btn:hover{background:#bfc7ff}
+.btn.sec{background:#1a1e28;color:var(--fg);border:1px solid var(--line)}
+.btn.sec:hover{background:#232836}
+.btn.ko{background:var(--kob);color:var(--ko);border:1px solid var(--ko)}
 .btn.piccolo{padding:8px 12px;font-size:.88rem}
-.avviso{padding:10px 14px;border-radius:var(--r);font-size:.92rem;margin:0}
+.avviso{padding:8px 12px;border-radius:var(--r);font-size:.92rem;margin:0}
 .avviso.err{background:var(--kob);color:var(--ko)} .avviso.ok{background:var(--okb);color:var(--ok)}
 .azioni{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .azioni form{margin:0}
 .tag.ko{background:var(--kob);color:var(--ko)}
-.tag{font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--okb);color:var(--ok);vertical-align:middle}
-.utente{display:flex;flex-direction:column;gap:10px;padding:14px 0;border-top:1px solid var(--line)}
+.tag{font-size:.75rem;font-weight:500;padding:2px 8px;border-radius:6px;background:var(--okb);color:var(--ok);vertical-align:middle}
+.utente{display:flex;flex-direction:column;gap:10px;padding:16px 0;border-top:1px solid var(--line)}
 .utente:first-of-type{border-top:0;padding-top:0}
-.utente h3{margin:0;font-size:1.05rem}
-details summary{cursor:pointer;font-weight:600}
+.utente h3{margin:0;font-size:1.05rem;font-weight:500}
+details summary{cursor:pointer;font-weight:500}
 details form{margin-top:10px;display:flex;flex-direction:column;gap:10px}
 .riga2{display:flex;gap:8px;align-items:end}
 .riga2 label{flex:1}
@@ -316,7 +317,7 @@ def pagina(titolo: str, corpo: str, h1: str | None = None, largo: bool = False, 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#060916">
+<meta name="theme-color" content="#0b0d14">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%23aab5ff' stroke-width='2.5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Manrope:wght@500;700&display=swap">
 <title>{E(titolo)} · Life OS</title>
@@ -343,7 +344,7 @@ def avviso(err: str = "", ok: str = "") -> str:
 
 
 def pagina_login(errore: str = "", utente: str = "", dopo: str = "/", uscito: bool = False) -> bytes:
-    corpo = f"""{avviso(errore, "Sei uscito. A presto!" if uscito else "")}
+    corpo = f"""{avviso(errore, "Sei uscito" if uscito else "")}
 <form class="box" method="post" action="/accesso/">
 <input type="hidden" name="dopo" value="{E(dopo)}">
 <label>Utente<input type="text" name="utente" value="{E(utente)}" autocomplete="username" autocapitalize="none"

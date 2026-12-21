@@ -115,6 +115,7 @@ Se il dominio è un altro, cambialo nel blocco Caddy e imposta `Environment=LIFE
 - **Servizio** (`server/accesso.py`): dopo il push, sul server
   `install -m 644 server/accesso.py /opt/lifeos-accesso/accesso.py && systemctl restart lifeos-accesso`
   (da confermare prima). Le sessioni sono su disco e restano valide.
+- **Aspetto**: le pagine di accesso hanno il loro CSS dentro `accesso.py` (costante `CSS`). Usa gli stessi colori di `index.html` (fondo `#0b0d14`, superfici neutre, un solo accento `#aab5ff`): se cambi la palette della pagina, cambia anche questa, e il `theme-color` in `index.html`, `accesso.py` e `manifest.webmanifest`.
 
 ## Provare il servizio in locale
 

@@ -128,6 +128,16 @@ html.lenis,html.lenis body{height:auto}.lenis:not(.lenis-autoToggle).lenis-stopp
 .ev small{display:block;font:500 11px "JetBrains Mono",monospace;color:var(--mut)}
 .ev.drag{cursor:grabbing;z-index:5;background:#2b3142;border-color:var(--ac);box-shadow:0 12px 24px -12px rgba(0,0,0,.7)}
 .ev.rep{background:var(--s2);border-left-color:var(--dim)}
+.ev.work{background:var(--s2);border-left-color:var(--mut)}
+/* impegni di tutto il giorno: una riga sopra le ore */
+.alld{padding:4px;border-left:1px solid var(--line);border-bottom:1px solid var(--line);min-height:32px}
+.alld-l{display:flex;align-items:center;justify-content:flex-end;padding-right:6px;border-bottom:1px solid var(--line);font:500 11px/1.2 Manrope,sans-serif;color:var(--dim);text-align:right}
+#ev-m{display:flex;width:100%}#ev-m button{flex:1;padding:8px 4px;font-size:14px;line-height:1.2}
+.evd{display:block;width:100%;min-height:24px;text-align:left;margin:0 0 4px;padding:2px 8px;border-radius:6px;background:var(--s3);border:1px solid var(--line2);border-left:2px solid var(--ac);font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evd:last-child{margin-bottom:0}.evd.rep{background:var(--s2);border-left-color:var(--dim)}
+.evd:hover{background:#2b3142}
+.hint{font-size:13px;color:var(--dim);margin:4px 0 0}
+#ev-chips{margin-top:8px}#ev-chips button{min-height:32px;padding:4px 12px;font-size:13px}
 .nowline{position:absolute;left:0;right:0;height:2px;background:var(--ac);z-index:3}
 .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px}
 .nums div{padding:12px 16px;border-radius:10px;background:var(--s2);border:1px solid var(--line)}
@@ -262,6 +272,16 @@ const DAYS=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 const DL=['L','M','M','G','V','S','D'];
 const MONTHS=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 const fmtT=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;
+// durate in ore: «1h 30m», «2h», «45m»; si possono scrivere anche «1,5», «2», «1:30», «90m», «1h30»
+const fmtDur=m=>{const h=Math.floor(m/60),r=m%60;return h&&r?`${h}h ${pad(r)}m`:h?`${h}h`:`${r}m`};
+function parseDur(s){
+  s=String(s).trim().toLowerCase().replace(',','.').replace(/\s+/g,' ');let m;
+  if(m=s.match(/^(\d+(?:\.\d+)?) ?(?:h|ore|ora)(?: ?(\d+) ?(?:m|min|minuti)?)?$/))return Math.round(+m[1]*60)+(+m[2]||0);
+  if(m=s.match(/^(\d+) ?(?:m|min|minuti)$/))return +m[1];
+  if(m=s.match(/^(\d+):([0-5]\d)$/))return +m[1]*60+ +m[2];
+  if(m=s.match(/^\d+(?:\.\d+)?$/))return Math.round(+s*60);   // numero da solo = ore
+  return null;
+}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const today=()=>dk(new Date());
 const ICON={
@@ -477,6 +497,14 @@ views.oggi=()=>{
 
 /* week */
 const H0=6,H1=24,PH=44;
+// impegni che si sovrappongono: affiancati in colonne (lane = colonna, n = quante colonne nel gruppo)
+function lanes(evs){
+  const L=new Map(),xs=evs.slice().sort((a,b)=>a.start-b.start||b.dur-a.dur);let grp=[],ends=[],gEnd=-1;
+  const close=()=>{grp.forEach(e=>L.get(e.id).n=ends.length);grp=[];ends=[]};
+  for(const e of xs){if(e.start>=gEnd)close();let i=ends.findIndex(t=>t<=e.start);if(i<0){i=ends.length;ends.push(0)}
+    ends[i]=e.start+e.dur;L.set(e.id,{lane:i,n:1});grp.push(e);gEnd=Math.max(gEnd<e.start?0:gEnd,e.start+e.dur)}
+  close();return L;
+}
 function evsOn(k){const w=wd(pd(k));return get('events').items.filter(e=>e.date===k||(e.rep?.length&&e.rep.includes(w)&&(!e.date||e.date<=k)))}
 views.settimana=()=>{
   const m=addD(monday(new Date()),weekOff*7);const keys=[...Array(7)].map((_,i)=>dk(addD(m,i)));const t=today();const c=get('cfg');
@@ -492,8 +520,9 @@ views.settimana=()=>{
     </div>
     <div class="cal" data-lenis-prevent-horizontal><div class="calin">
       <div></div>${keys.map((k,i)=>`<div class="calhd ${k===t?'today':''}"><small>${DAYS[i]}</small><b>${pd(k).getDate()}</b></div>`).join('')}
+      ${keys.some(k=>evsOn(k).some(e=>e.all==='day'))?`<div class="alld-l">Tutto il<br>giorno</div>${keys.map(k=>`<div class="alld">${evsOn(k).filter(e=>e.all==='day').map(e=>`<button class="evd ${e.rep?.length?'rep':''}" data-a="ev-open" data-id="${e.id}" title="${esc(e.title)}">${esc(e.title)}</button>`).join('')}</div>`).join('')}`:''}
       <div class="hours" style="height:${(H1-H0)*PH}px">${[...Array(H1-H0)].map((_,i)=>i?`<span style="top:${i*PH}px">${pad(H0+i)}:00</span>`:'').join('')}</div>
-      ${keys.map(k=>`<div class="col ${k===t?'today':''}" data-day="${k}" style="height:${(H1-H0)*PH}px">${k===t&&nm>H0*60?`<div class="nowline" style="top:${(nm-H0*60)/60*PH}px"></div>`:''}${evsOn(k).map(e=>`<div class="ev ${e.rep?.length?'rep':''}" data-ev="${e.id}" data-day="${k}" style="top:${(e.start-H0*60)/60*PH}px;height:${Math.max(22,e.dur/60*PH-2)}px">${esc(e.title)}<small>${fmtT(e.start)}${e.dur>=45?' – '+fmtT(e.start+e.dur):''}</small></div>`).join('')}</div>`).join('')}
+      ${keys.map(k=>`<div class="col ${k===t?'today':''}" data-day="${k}" style="height:${(H1-H0)*PH}px">${k===t&&nm>H0*60?`<div class="nowline" style="top:${(nm-H0*60)/60*PH}px"></div>`:''}${(evs=>{const L=lanes(evs);return evs.map(e=>{const q=L.get(e.id);return `<div class="ev ${e.rep?.length?'rep':''} ${e.all==='work'?'work':''}" data-ev="${e.id}" data-day="${k}" style="top:${(e.start-H0*60)/60*PH}px;height:${Math.max(22,e.dur/60*PH-2)}px${q.n>1?`;left:calc(4px + (100% - 8px) * ${q.lane}/${q.n});right:auto;width:calc((100% - 8px)/${q.n} - 2px)`:''}">${esc(e.title)}<small>${fmtT(e.start)}${e.dur>=45?' – '+fmtT(e.start+e.dur):''}</small></div>`}).join('')})(evsOn(k).filter(e=>e.all!=='day'))}</div>`).join('')}
     </div></div>
     <p class="sm mut" style="margin:10px 0 0">Tocca un impegno per modificarlo, trascinalo per spostarlo, tocca uno spazio vuoto per crearne uno.</p>
   </section>
@@ -904,6 +933,7 @@ document.addEventListener('click',async e=>{
    case'sort':return sortThoughts(b);
    case'wk':weekOff=n?weekOff+n:0;loadWeek();break;
    case'ev-new':return evDialog(null,{date:t,start:9*60});
+   case'ev-open':{const ev=get('events').items.find(x=>x.id===b.dataset.id);return ev&&evDialog(ev)}
    case'goal-del':{const g=get('goals').items;removeWithUndo('goals',g,g.findIndex(x=>x.id===b.dataset.id),'Obiettivo');break}
    case'wset':c.wheel[b.dataset.k]=n;save('cfg');break;
    case'map-go':get('maps').cur=i;selNode=null;drawMap.centered=false;save('maps');break;
@@ -1049,27 +1079,42 @@ document.addEventListener('pointerup',()=>{
   if(!drag)return;const d=drag;drag=null;const E=get('events').items;const ev=E.find(x=>x.id===d.id);if(!ev)return;
   if(!d.moved)return evDialog(ev);
   const old={...ev,rep:ev.rep?.slice()};
-  ev.start=d.start;
+  ev.start=d.start;if(ev.all==='work'&&ev.start!==old.start)delete ev.all;
   if(d.target!==d.day){if(ev.rep?.length){const sh=wd(pd(d.target))-wd(pd(d.day));ev.rep=ev.rep.map(v=>(v+sh+7)%7)}else ev.date=d.target}
   save('events');render();toast(`${ev.title} spostato alle ${fmtT(ev.start)}`,()=>{Object.assign(ev,old);save('events')});
 });
 function evDialog(ev,pre){
   const x=ev||{id:null,title:'',date:pre.date,start:pre.start,dur:60,rep:null};
-  const f=$('#dlgf');
-  f.innerHTML=`<h2 style="margin:0 0 6px;font:700 28px 'Barlow Condensed',sans-serif">${ev?'Modifica impegno':'Nuovo impegno'}</h2>
+  const f=$('#dlgf');let mode=x.all==='day'||x.all==='work'?x.all:'time';
+  const MODES=[['time','A orario'],['day','Tutto il giorno'],['work','Lavorativo 9–18']];
+  f.innerHTML=`<h2 style="margin:0 0 6px;font:600 28px 'Barlow Condensed',sans-serif">${ev?'Modifica impegno':'Nuovo impegno'}</h2>
   <label for="ev-t">Cosa</label><input type="text" id="ev-t" value="${esc(x.title)}" required placeholder="es. Deep work">
-  <div class="row" style="flex-wrap:nowrap;gap:8px"><div style="flex:1"><label for="ev-d">Giorno</label><input type="date" id="ev-d" value="${x.date||today()}"></div><div style="width:120px"><label for="ev-s">Ora</label><input type="time" id="ev-s" value="${fmtT(x.start)}" step="900"></div></div>
-  <label for="ev-u">Durata (minuti)</label><input type="number" id="ev-u" value="${x.dur}" min="15" max="600" step="15">
+  <label>Quando</label><div class="seg" id="ev-m" role="radiogroup" aria-label="Quando">${MODES.map(([k,l])=>`<button type="button" role="radio" data-k="${k}">${l}</button>`).join('')}</div>
+  <div class="row" style="flex-wrap:nowrap;gap:8px"><div style="flex:1"><label for="ev-d">Giorno</label><input type="date" id="ev-d" value="${x.date||today()}"></div><div style="width:120px" id="ev-sw"><label for="ev-s">Ora</label><input type="time" id="ev-s" value="${fmtT(x.all==='day'?9*60:x.start)}" step="900"></div></div>
+  <div id="ev-uw"><label for="ev-u">Durata in ore</label><input type="text" id="ev-u" value="${fmtDur(x.all==='day'||!x.dur?60:x.dur)}" placeholder="es. 1h 30m" autocomplete="off">
+  <div class="row" id="ev-chips">${[30,60,90,120,180].map(m=>`<button type="button" class="btn" data-m="${m}">${fmtDur(m)}</button>`).join('')}</div>
+  <p class="hint" id="ev-uh">Scrivi le ore: 2, 1,5 oppure 1h 30m</p></div>
+  <p class="hint" id="ev-wh" hidden>Dalle 9:00 alle 18:00</p>
   <label>Si ripete ogni</label><div class="days">${DAYS.map((d,i)=>`<label><input type="checkbox" value="${i}" ${x.rep?.includes(i)?'checked':''}><span>${d[0]}</span></label>`).join('')}</div>
   <div class="row" style="justify-content:space-between;margin-top:18px">${ev?'<button type="button" class="btn" id="ev-del">Elimina</button>':'<span></span>'}<div class="row"><button type="button" class="btn" id="ev-x">Chiudi</button><button class="btn pri" id="ev-ok">Salva</button></div></div>`;
   const dlg=$('#dlg');dlg.showModal();popIn(dlg);
+  const setMode=k=>{mode=k;f.querySelectorAll('#ev-m button').forEach(b=>{b.classList.toggle('on',b.dataset.k===k);b.setAttribute('aria-checked',b.dataset.k===k)});
+    $('#ev-sw').hidden=k!=='time';$('#ev-uw').hidden=k!=='time';$('#ev-wh').hidden=k!=='work'};
+  setMode(mode);f.querySelector('#ev-m').onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.k)};
+  const du=$('#ev-u'),HINT='Scrivi le ore: 2, 1,5 oppure 1h 30m',showDur=()=>{const v=parseDur(du.value),bad=v==null||v<5;
+    du.setCustomValidity(bad?'Scrivi la durata in ore, per esempio 1h 30m':'');$('#ev-uh').textContent=!bad&&du.value.trim()!==fmtDur(v)?'= '+fmtDur(v):HINT};
+  du.oninput=showDur;du.onblur=()=>{const v=parseDur(du.value);if(v!=null&&v>=5)du.value=fmtDur(v);showDur()};
+  $('#ev-chips').onclick=e=>{const b=e.target.closest('button');if(b){du.value=fmtDur(+b.dataset.m);showDur()}};
   $('#ev-x').onclick=()=>dlg.close();
   if(ev)$('#ev-del').onclick=()=>{const E=get('events').items;dlg.close();removeWithUndo('events',E,E.indexOf(ev),'Impegno');render()};
   f.onsubmit=e=>{
     e.preventDefault();const title=$('#ev-t').value.trim();if(!title)return;const [h,m]=($('#ev-s').value||'09:00').split(':').map(Number);
     const rep=[...f.querySelectorAll('.days input:checked')].map(c=>+c.value);
-    const o={title,date:rep.length?null:$('#ev-d').value||today(),rep:rep.length?rep:null,start:clamp(h*60+m,H0*60,H1*60-15),dur:clamp(+$('#ev-u').value||60,15,600)};
-    if(ev)Object.assign(ev,o);else get('events').items.push({id:uid(),...o});
+    const base={title,date:rep.length?null:$('#ev-d').value||today(),rep:rep.length?rep:null};let o;
+    if(mode==='day')o={...base,all:'day',start:9*60,dur:60};
+    else if(mode==='work')o={...base,all:'work',start:9*60,dur:9*60};
+    else{const v=parseDur(du.value);if(v==null||v<5){du.reportValidity();return}const st=clamp(h*60+m,H0*60,H1*60-15);o={...base,start:st,dur:clamp(v,5,H1*60-st)}}
+    if(ev){delete ev.all;Object.assign(ev,o)}else get('events').items.push({id:uid(),...o});
     save('events');dlg.close();render();
   };
   setTimeout(()=>$('#ev-t').focus());
@@ -1086,7 +1131,7 @@ async function backup(){
 }
 function restoreDialog(){
   const f=$('#dlgf');
-  f.innerHTML=`<h2 style="margin:0 0 6px;font:700 28px 'Barlow Condensed',sans-serif">Ripristina un backup</h2>
+  f.innerHTML=`<h2 style="margin:0 0 6px;font:600 28px 'Barlow Condensed',sans-serif">Ripristina un backup</h2>
   <p class="sm mut" style="margin:0">Scegli il file del backup oppure incolla il testo copiato con «Copia backup». I dati con lo stesso nome (un giorno, un mese, le impostazioni…) vengono sostituiti; gli altri restano.</p>
   <label for="rs-f">File</label><input type="file" id="rs-f" accept=".json,application/json">
   <label for="rs-t">Oppure incolla qui</label><textarea id="rs-t" style="min-height:120px" placeholder='{"app":"lifeos", …}'></textarea>

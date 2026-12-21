@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Life OS</title>
-<meta name="claude:search" content="Una dashboard personale per gestire e migliorare la propria vita: acqua, sonno, movimento, abitudini, lettura, serie di giorni, una riga di diario al giorno, agenda settimanale trascinabile, finanze con entrate, uscite, budget per categoria, salvadanai e spese fisse, obiettivi dell'anno, ruota della vita e mappe mentali. Stile scuro a inchiostro, superfici neutre e un solo accento azzurro chiaro, con animazioni leggere tra le pagine e sui numeri. Simile a un Life OS, un bullet journal digitale o una dashboard tipo Notion.">
+<meta name="claude:search" content="Una dashboard personale per gestire e migliorare la propria vita: acqua, sonno, movimento, abitudini, lettura, serie di giorni, una riga di diario al giorno, agenda settimanale trascinabile, finanze con entrate, uscite, budget per categoria, salvadanai e spese fisse, obiettivi dell'anno, ruota della vita e mappe mentali. Stile scuro a inchiostro, superfici neutre e un solo accento azzurro chiaro, su uno sfondo animato di puntini da quaderno con una luce che si sposta; animazioni leggere tra le pagine, sui numeri e sull'onda del bicchiere d'acqua. Simile a un Life OS, un bullet journal digitale o una dashboard tipo Notion.">
 <script>
 /* App installabile: solo sul proprio server (c'è il profilo), non dentro claude.ai */
 if(window.LIFEOS_PROFILO){for(const[r,h,x]of[['manifest','manifest.webmanifest'],['icon','icons/favicon-32.png','32x32'],['apple-touch-icon','icons/apple-touch-icon.png']]){const l=document.createElement('link');l.rel=r;l.href=h;if(x)l.sizes=x;document.head.append(l)}
@@ -83,8 +83,15 @@ html.lenis,html.lenis body{height:auto}.lenis:not(.lenis-autoToggle).lenis-stopp
 .chip em{font-style:normal;color:var(--mut);font:500 12px "JetBrains Mono",monospace}
 .chip button{border:0;background:none;border-radius:6px;width:28px;height:28px;padding:0;color:var(--dim)}
 .chip button:hover{background:var(--s3);color:var(--ink)}
-.glass{position:relative;width:60px;height:80px;border:2px solid var(--mut);border-top:0;border-radius:4px 4px 12px 12px;overflow:hidden;flex:none}
+.glass{position:relative;width:64px;height:88px;border:2px solid var(--mut);border-top:0;border-radius:4px 4px 12px 12px;overflow:hidden;flex:none}
 .glass i{position:absolute;left:0;right:0;bottom:0;background:var(--ac)}
+/* onda in cima all'acqua: due creste che scorrono a velocità diverse */
+.glass .wv{position:absolute;left:0;bottom:100%;width:200%;height:8px;margin-bottom:-1px;transform-origin:50% 100%;animation:wv 2.4s linear infinite}
+.glass .wv.b{opacity:.45;animation-duration:3.6s;animation-direction:reverse;height:10px}
+.glass .wv path{fill:var(--ac)}
+@keyframes wv{to{translate:-50% 0}}
+/* sfondo: puntini da quaderno e una luce che si sposta piano */
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 .sleepbars{display:flex;align-items:flex-end;gap:8px;height:76px;margin-top:12px}
 .sleepbars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
 .sleepbars span{width:100%;max-width:24px;border-radius:4px;background:var(--s3);min-height:4px}
@@ -204,7 +211,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 #toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;background:var(--s2);border:1px solid var(--line2);border-radius:12px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;z-index:20;box-shadow:0 12px 32px -8px rgba(0,0,0,.6)}
 .ring text{font:600 34px "Barlow Condensed",sans-serif;fill:var(--ink)}
 .ring .trk{stroke:var(--track)}.ring .arc{stroke:var(--ac)}.ring .tick{stroke:var(--s3)}.ring .hour{stroke:var(--dim)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.glass .wv{animation:none}}
 </style>
 </head>
 <body>
@@ -227,6 +234,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 </div>
 
 <dialog id="dlg" data-lenis-prevent><form method="dialog" id="dlgf"></form></dialog>
+<canvas id="bg" aria-hidden="true"></canvas>
 <canvas id="sparks" aria-hidden="true"></canvas>
 <div id="toast"><span id="toast-t"></span><button class="btn" id="toast-u">Annulla</button></div>
 
@@ -410,7 +418,7 @@ views.oggi=()=>{
   <section class="c s3">
     <div class="lab"><b>${ic('water')}Acqua</b><span>bicchieri</span></div>
     <div class="row" style="gap:18px;flex-wrap:nowrap">
-      <div class="glass"><i style="height:${Math.min(100,d.water/c.waterGoal*100)}%"></i></div>
+      <div class="glass" role="img" aria-label="${d.water} bicchieri su ${c.waterGoal}"><i style="height:${Math.min(100,d.water/c.waterGoal*100)}%"><svg class="wv b" viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5Q15 0 30 5T60 5T90 5T120 5V10H0Z"/></svg><svg class="wv" viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5Q15 10 30 5T60 5T90 5T120 5V10H0Z"/></svg></i></div>
       <div><div class="big">${d.water}<small>/${c.waterGoal}</small></div>
       <div class="dots" style="margin:8px 0">${[...Array(c.waterGoal)].map((_,i)=>`<i class="${i<d.water?'on':''}"></i>`).join('')}</div>
       <div class="row"><button class="btn rnd" data-a="water" data-n="-1" aria-label="Meno">−</button><button class="btn rnd pri" data-a="water" data-n="1" aria-label="Più">+</button></div></div>
@@ -814,7 +822,9 @@ function animate(old,enter,dir){
     c.querySelectorAll('.ring .arc').forEach((e,i)=>{const to=+e.getAttribute('stroke-dashoffset'),f=enter||dir?+e.getAttribute('stroke-dasharray'):old.get(id+'r'+i);
       if(f!=null&&f!==to)gsap.fromTo(e,{attr:{'stroke-dashoffset':f}},{attr:{'stroke-dashoffset':to},duration:enter?.9:.6})});
     c.querySelectorAll('.glass i,.sleepbars span,.months .pr i').forEach((e,i)=>{const h=parseFloat(e.style.height)||0,f=was(id+'h'+i,0);
-      if(e.matches('.glass i')&&h>=100&&f<100&&!enter)spark(e.parentElement);
+      if(e.matches('.glass i')){if(f==null||f===h)return;if(h>=100&&f<100&&!enter)spark(e.parentElement);
+        gsap.fromTo(e,{height:f+'%'},{height:h+'%',duration:enter?.9:.7,ease:'power2.out'});
+        gsap.fromTo(e.querySelectorAll('.wv'),{scaleY:enter?1.6:2.6},{scaleY:1,duration:1.4,ease:'elastic.out(1,.35)',clearProps:'transform'});return}
       if(h>0&&f!=null&&f!==h)gsap.fromTo(e,{scaleY:f/h},{scaleY:1,duration:.6,delay:enter?.15+i*.03:0,transformOrigin:'50% 100%',clearProps:'transform'})});
     if(old&&!enter)c.querySelectorAll('.chk,.dots i,.segs button').forEach((e,i)=>{if(!e.classList.contains('on')||old.get(id+'o'+i)!==false)return;
       gsap.fromTo(e,{scale:.6},{scale:1,duration:.4,ease:'back.out(3)',clearProps:'transform'});
@@ -1229,6 +1239,34 @@ async function initInstall(){
     else if(st==='installed'){btn.hidden=false;btn.textContent='Apri l\'app desktop';btn.onclick=e=>{e.stopPropagation();dsk.install.open?.()}}
   }catch{}
 }
+
+/* ---------- sfondo animato ----------
+   Griglia di puntini (idea di DotGrid, React Bits, qui in canvas 2D): i puntini vicino al mouse si accendono, la griglia
+   scorre un po' più lenta della pagina, e una luce azzurra tenue si sposta piano come quella di una lampada.
+   30 fotogrammi al secondo, fermo quando la scheda non si vede; con «riduci movimento» è un'immagine ferma. */
+(()=>{
+  const cv=$('#bg'),x=cv.getContext('2d'),GAP=28;let w=0,h=0,dpr=1,last=0,mx=-1e4,my=-1e4,sx=-1e4,sy=-1e4;
+  const size=()=>{dpr=Math.min(devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;cv.width=w*dpr;cv.height=h*dpr;draw(performance.now())};
+  function draw(now){
+    const t=RM?0:now/1000;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+    const lx=w*(.5+.38*Math.sin(t*.05)),ly=h*(.35+.3*Math.sin(t*.037+1)),R=Math.max(w,h)*.7;
+    let g=x.createRadialGradient(lx,ly,0,lx,ly,R);g.addColorStop(0,'rgba(170,181,255,.1)');g.addColorStop(1,'rgba(170,181,255,0)');x.fillStyle=g;x.fillRect(0,0,w,h);
+    const ax=w*(.5-.4*Math.sin(t*.031)),ay=h*(.8+.15*Math.cos(t*.043));g=x.createRadialGradient(ax,ay,0,ax,ay,R*.6);g.addColorStop(0,'rgba(238,240,245,.03)');g.addColorStop(1,'rgba(238,240,245,0)');x.fillStyle=g;x.fillRect(0,0,w,h);
+    sx+=(mx-sx)*.15;sy+=(my-sy)*.15;
+    const oy=-((scrollY*.35)%GAP),L2=(R*.8)**2;
+    for(let py=oy;py<h+GAP;py+=GAP)for(let px=GAP/2;px<w;px+=GAP){
+      const dm=Math.hypot(px-sx,py-sy),near=dm<160?1-dm/160:0,dl=((px-lx)**2+(py-ly)**2)/L2,lamp=dl<1?1-dl:0;
+      x.globalAlpha=.08+.1*lamp+.4*near*near;x.fillStyle=near>.05?'#aab5ff':'#eef0f5';
+      x.beginPath();x.arc(px,py,1+1.2*near*near,0,6.2832);x.fill();
+    }
+    x.globalAlpha=1;
+  }
+  function loop(now){requestAnimationFrame(loop);if(RM||document.hidden||now-last<33)return;last=now;draw(now)}
+  addEventListener('resize',size);addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mx=e.clientX;my=e.clientY}},{passive:true});
+  document.addEventListener('pointerleave',()=>{mx=my=-1e4});
+  if(RM)addEventListener('scroll',()=>draw(0),{passive:true});
+  size();requestAnimationFrame(loop);
+})();
 
 /* ---------- boot ---------- */
 function start(data){

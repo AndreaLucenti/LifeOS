@@ -18,7 +18,7 @@ browser ──► Cloudflare ──► Caddy (lifeos.lucenti.me) ──► lifeo
 | `server/accesso.py` | `/opt/lifeos-accesso/accesso.py`: il servizio, Python solo libreria standard |
 | `server/lifeos-accesso.service` | `/etc/systemd/system/lifeos-accesso.service`: utente `lifeosacc`, sandbox systemd |
 | `server/Caddyfile.lifeos` | blocco `lifeos.lucenti.me` in `/etc/caddy/Caddyfile` (usa lo snippet `ip-vero` già definito lì per Abisso) |
-| `server/aggiorna.sh` | `/opt/lifeos/aggiorna.sh`: `git pull` in `/opt/lifeos/repo` e copia di `index.html`, `sw.js`, `manifest.webmanifest`, `icons/` |
+| `server/aggiorna.sh` | `/opt/lifeos/aggiorna.sh`: `git pull` in `/opt/lifeos/repo` e copia di `index.html`, `sw.js`, `manifest.webmanifest`, `icons/`, `vendor/` |
 
 Dati che stanno **solo** sul server, mai nel repository:
 
@@ -36,7 +36,7 @@ Per un backup del server basta copiare `/etc/lifeos-accesso/` e `/var/lib/lifeos
 | `GET /`, `/index.html` | sì | la pagina con in testa `<script src="/api/profilo.js">`; senza sessione → `/accesso/` |
 | `GET /api/profilo.js` | sì | `window.LIFEOS_PROFILO = …`, `no-store`; senza sessione uno script che rimanda al login |
 | `POST /api/dati` | sì | salva i dati (vedi sotto) |
-| `GET /sw.js`, `/manifest.webmanifest`, `/icons/<nome>.png` | no | file dell'app installabile, letti dalla stessa cartella di `index.html` (`Cache-Control: no-cache`) |
+| `GET /sw.js`, `/manifest.webmanifest`, `/icons/<nome>.png`, `/vendor/gsap.min.js`, `/vendor/Flip.min.js`, `/vendor/lenis.min.js` | no | file dell'app installabile, letti dalla stessa cartella di `index.html` (`Cache-Control: no-cache`) |
 | `/accesso/` | no | login («Ricordami» 60 giorni, altrimenti 12 ore; 5 errori in 15 minuti → blocco temporaneo) |
 | `/accesso/esci` | | chiude la sessione |
 | `/accesso/account` | sì | cambio della propria password, Esci |
@@ -90,6 +90,15 @@ offline (o con 304); il profilo va in cache solo se la risposta ha `X-Lifeos-Pro
 **se cambia il calcolo dell'`ETag` va cambiato anche `sw.js`**. Quando cambiano i file messi in cache va aumentata
 `VERSIONE`. Uscendo (`/accesso/esci`) la pagina di login svuota la cache. Offline le modifiche restano nella copia locale
 e partono al ritorno della rete.
+
+**Animazioni e scorrimento**: in `vendor/` ci sono GSAP 3.15.1 (`gsap.min.js` e il plugin `Flip.min.js`, dal pacchetto
+npm `gsap`) e Lenis 1.3.30 (`lenis.min.js`, dal pacchetto npm `lenis`, licenza MIT), copiati tali e quali. Sul server
+la pagina li carica da lì, dentro claude.ai da jsDelivr con lo stesso numero di versione e il controllo di integrità
+(SRI) scritto in `index.html`: se aggiorni un file in `vendor/` aggiorna anche versione e impronta lì. Si caricano dopo
+la pagina e non sono indispensabili: se non arrivano (servizio non ancora riavviato, rete assente al primo avvio) l'app
+funziona uguale, senza movimento. Con «riduci movimento» Lenis non parte. Alcuni effetti (scintille, titolo che entra a
+fuoco, avviso da scorrere via, riga sulle abitudini fatte) sono adattati da React Bits (MIT + Commons Clause): la nota
+è nel codice, vicino alle funzioni.
 
 Un nuovo file statico non viene servito finché non lo si aggiunge a `FILE_APP` o a `ICONA` in `server/accesso.py`
 e a `aggiorna.sh`.

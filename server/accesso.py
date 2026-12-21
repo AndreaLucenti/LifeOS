@@ -54,7 +54,10 @@ CHIAVE_VALIDA = re.compile(r"[a-z][a-z0-9-]{0,39}")   # cfg, inbox, d2026-12-21,
 LIMITE_VALORE = 512 * 1024          # un singolo dato (es. le note)
 LIMITE_PROFILO = 16 * 1024 * 1024   # tutti i dati di un utente (un giorno pesa meno di 1 KB)
 LIMITE_RICHIESTA = 1024 * 1024
-FILE_APP = {"/sw.js": "text/javascript; charset=utf-8", "/manifest.webmanifest": "application/manifest+json"}
+FILE_APP = {"/sw.js": "text/javascript; charset=utf-8", "/manifest.webmanifest": "application/manifest+json",
+            # GSAP (animazioni) e Lenis (scorrimento), copiati nel repository: la pagina funziona anche se mancano
+            "/vendor/gsap.min.js": "text/javascript; charset=utf-8", "/vendor/Flip.min.js": "text/javascript; charset=utf-8",
+            "/vendor/lenis.min.js": "text/javascript; charset=utf-8"}
 ICONA = re.compile(r"/icons/[a-z0-9-]{1,40}\.png")
 DURATA_RICORDA = 60 * 86400        # con "Ricordami"
 DURATA_BREVE = 12 * 3600           # senza "Ricordami" (cookie di sessione del browser)

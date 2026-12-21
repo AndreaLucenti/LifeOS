@@ -6,8 +6,9 @@
 // Perché la domanda «è cambiata?» la fa questo file e non il browser da solo: Cloudflare toglie l'ETag dalle
 // risposte HTML, quindi il browser non saprebbe cosa chiedere. L'ETag del server è W/"<primi 32 caratteri esadecimali
 // dello SHA-256 della pagina servita>": qui lo si ricalcola sulla copia in cache e lo si manda in If-None-Match.
-const VERSIONE = "lifeos-v1";
-const ALTRI = ["manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
+const VERSIONE = "lifeos-v2";
+const ALTRI = ["manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png",
+               "vendor/gsap.min.js", "vendor/Flip.min.js", "vendor/lenis.min.js"];
 const PAGINA = "./";
 
 const impronta = buf => crypto.subtle.digest("SHA-256", buf)
@@ -70,7 +71,7 @@ self.addEventListener("fetch", e => {
     })());
     return;
   }
-  // icone e manifest: dalla cache, aggiornati in sottofondo
+  // icone, manifest, GSAP e Lenis: dalla cache, aggiornati in sottofondo
   e.respondWith(caches.match(req).then(hit => {
     const rete = fetch(req).then(r => { if (r.ok) { const copia = r.clone(); caches.open(VERSIONE).then(c => c.put(req, copia)); } return r; });
     return hit || rete;

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Life OS</title>
-<meta name="claude:search" content="Una dashboard personale per gestire e migliorare la propria vita: acqua, sonno, movimento, abitudini, lettura, serie di giorni, una riga di diario al giorno, agenda settimanale trascinabile, finanze con entrate, uscite, budget per categoria, salvadanai e spese fisse, obiettivi dell'anno, ruota della vita e mappe mentali. Stile scuro a inchiostro, superfici neutre e un solo accento azzurro chiaro. Simile a un Life OS, un bullet journal digitale o una dashboard tipo Notion.">
+<meta name="claude:search" content="Una dashboard personale per gestire e migliorare la propria vita: acqua, sonno, movimento, abitudini, lettura, serie di giorni, una riga di diario al giorno, agenda settimanale trascinabile, finanze con entrate, uscite, budget per categoria, salvadanai e spese fisse, obiettivi dell'anno, ruota della vita e mappe mentali. Stile scuro a inchiostro, superfici neutre e un solo accento azzurro chiaro, con animazioni leggere tra le pagine e sui numeri. Simile a un Life OS, un bullet journal digitale o una dashboard tipo Notion.">
 <script>
 /* App installabile: solo sul proprio server (c'è il profilo), non dentro claude.ai */
 if(window.LIFEOS_PROFILO){for(const[r,h,x]of[['manifest','manifest.webmanifest'],['icon','icons/favicon-32.png','32x32'],['apple-touch-icon','icons/apple-touch-icon.png']]){const l=document.createElement('link');l.rel=r;l.href=h;if(x)l.sizes=x;document.head.append(l)}
@@ -25,10 +25,13 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;justify-cont
 h1{font:600 clamp(32px,4vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0}
 h1::first-letter{text-transform:uppercase}
 h1 small{display:block;font:500 14px/1.4 Manrope,sans-serif;color:var(--dim);margin-top:4px}
-nav{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--s1);border:1px solid var(--line);box-shadow:var(--lift);overflow-x:auto;max-width:100%}
+nav{position:relative;display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--s1);border:1px solid var(--line);box-shadow:var(--lift);overflow-x:auto;max-width:100%}
 nav a{flex:none;padding:8px 12px;border-radius:8px;color:var(--mut);text-decoration:none;font-weight:500;font-size:15px;min-height:40px;display:flex;align-items:center;transition:background-color .15s var(--ease),color .15s var(--ease)}
 nav a:hover{color:var(--ink)}
 nav a.on{background:var(--s3);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+/* con GSAP la scheda attiva ha un fondo che scivola da una scheda all'altra */
+#navind{position:absolute;left:0;top:0;border-radius:8px;background:var(--s3);box-shadow:inset 0 0 0 1px var(--line2);pointer-events:none;visibility:hidden}
+nav.ind a{position:relative;z-index:1}nav.ind a.on{background:none;box-shadow:none}nav.ind #navind{visibility:visible}
 .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
 .c{grid-column:span 12;background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:20px;position:relative;box-shadow:var(--lift)}
 .s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}
@@ -61,6 +64,12 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
 .li:last-child{border-bottom:0}
 .li .t{flex:1;font-weight:500}
 .li.done .t{color:var(--dim);text-decoration:line-through}
+/* riga che barra l'abitudine fatta (idea di SpringCheck, React Bits) */
+.li.done .t:has(>.w){text-decoration:none}.li.done .t>.w{background:linear-gradient(currentColor,currentColor) 0 58%/100% 1.5px no-repeat}
+#sparks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60}
+#toast{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+/* Lenis (scorrimento fluido) */
+html.lenis,html.lenis body{height:auto}.lenis:not(.lenis-autoToggle).lenis-stopped{overflow:clip}.lenis [data-lenis-prevent]{overscroll-behavior:contain}
 .dots{display:flex;gap:4px;align-items:center}
 .dots i{width:8px;height:8px;border-radius:50%;background:var(--s3)}
 .dots i.on{background:var(--ac)}
@@ -75,7 +84,7 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
 .chip button{border:0;background:none;border-radius:6px;width:28px;height:28px;padding:0;color:var(--dim)}
 .chip button:hover{background:var(--s3);color:var(--ink)}
 .glass{position:relative;width:60px;height:80px;border:2px solid var(--mut);border-top:0;border-radius:4px 4px 12px 12px;overflow:hidden;flex:none}
-.glass i{position:absolute;left:0;right:0;bottom:0;background:var(--ac);transition:height .3s var(--ease)}
+.glass i{position:absolute;left:0;right:0;bottom:0;background:var(--ac)}
 .sleepbars{display:flex;align-items:flex-end;gap:8px;height:76px;margin-top:12px}
 .sleepbars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
 .sleepbars span{width:100%;max-width:24px;border-radius:4px;background:var(--s3);min-height:4px}
@@ -192,7 +201,7 @@ nav a.lift{position:relative;z-index:3;box-shadow:0 8px 20px -8px rgba(0,0,0,.8)
 nav a.lift.drop{transition:transform .2s var(--ease)}
 body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 @media(prefers-reduced-motion:reduce){.c.lift,.c.lift.drop,nav a.lift.drop{transition:none}}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--s2);border:1px solid var(--line2);border-radius:12px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;z-index:20;box-shadow:0 12px 32px -8px rgba(0,0,0,.6)}
+#toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;background:var(--s2);border:1px solid var(--line2);border-radius:12px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;z-index:20;box-shadow:0 12px 32px -8px rgba(0,0,0,.6)}
 .ring text{font:600 34px "Barlow Condensed",sans-serif;fill:var(--ink)}
 .ring .trk{stroke:var(--track)}.ring .arc{stroke:var(--ac)}.ring .tick{stroke:var(--s3)}.ring .hour{stroke:var(--dim)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -202,7 +211,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 <div class="wrap">
 <header>
   <h1 id="hello">Life OS<small id="today-l">&nbsp;</small></h1>
-  <nav id="nav">
+  <nav id="nav"><span id="navind" aria-hidden="true"></span>
     <a href="#oggi" data-v="oggi">Oggi</a>
     <a href="#settimana" data-v="settimana">Settimana</a>
     <a href="#finanze" data-v="finanze">Finanze</a>
@@ -217,7 +226,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 <p class="status" id="status">Caricamento…</p>
 </div>
 
-<dialog id="dlg"><form method="dialog" id="dlgf"></form></dialog>
+<dialog id="dlg" data-lenis-prevent><form method="dialog" id="dlgf"></form></dialog>
+<canvas id="sparks" aria-hidden="true"></canvas>
 <div id="toast"><span id="toast-t"></span><button class="btn" id="toast-u">Annulla</button></div>
 
 <script>
@@ -353,7 +363,7 @@ function pct(d){
 
 /* ---------- toast with undo ---------- */
 let undoFn=null,tt;
-function toast(msg,undo){$('#toast-t').textContent=msg;undoFn=undo;$('#toast-u').style.display=undo?'':'none';$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',6000)}
+function toast(msg,undo){$('#toast-t').textContent=msg;undoFn=undo;$('#toast-u').style.display=undo?'':'none';$('#toast').style.display='flex';if(G()&&!RM)gsap.fromTo('#toast',{x:0,y:16,autoAlpha:0},{x:0,y:0,autoAlpha:1,duration:.3,ease:'power3.out',overwrite:true});clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',6000)}
 $('#toast-u').onclick=()=>{undoFn?.();$('#toast').style.display='none';render()};
 function removeWithUndo(k,arr,i,label){const [x]=arr.splice(i,1);save(k);toast(label+' eliminato',()=>{arr.splice(i,0,x);save(k)})}
 
@@ -425,7 +435,7 @@ views.oggi=()=>{
   <section class="c s7">
     <div class="lab"><b>${ic('hab')}Abitudini</b><span>${c.habits.filter(h=>d.habits[h.id]).length}/${c.habits.length} oggi</span></div>
     ${c.habits.map(h=>{let st=0;for(let i=0;i<365;i++){const k=dk(addD(now,-i));if(day(k).habits[h.id])st++;else if(i>0)break}
-      return `<div class="li ${d.habits[h.id]?'done':''}"><button class="chk ${d.habits[h.id]?'on':''}" data-a="hab" data-id="${h.id}" aria-label="${esc(h.name)}"></button><span class="t">${esc(h.name)}</span><span class="dots">${last7.map((k,i)=>`<i class="${day(k).habits[h.id]?'on':''} ${i===6?'now':''}"></i>`).join('')}</span><span class="sm mut" style="width:30px;text-align:right">${st}g</span></div>`}).join('')||'<div class="empty">Aggiungi le tue abitudini nella sezione Io.</div>'}
+      return `<div class="li ${d.habits[h.id]?'done':''}"><button class="chk ${d.habits[h.id]?'on':''}" data-a="hab" data-id="${h.id}" aria-label="${esc(h.name)}"></button><span class="t"><span class="w">${esc(h.name)}</span></span><span class="dots">${last7.map((k,i)=>`<i class="${day(k).habits[h.id]?'on':''} ${i===6?'now':''}"></i>`).join('')}</span><span class="sm mut" style="width:30px;text-align:right">${st}g</span></div>`}).join('')||'<div class="empty">Aggiungi le tue abitudini nella sezione Io.</div>'}
   </section>
   <section class="c s5">
     <div class="lab"><b>${ic('book')}Lettura</b><span>oggi</span></div>
@@ -464,7 +474,7 @@ views.settimana=()=>{
       <div class="lab" style="margin:0"><b>${ic('cal')}${m.getDate()} ${MONTHS[m.getMonth()].slice(0,3)} – ${e.getDate()} ${MONTHS[e.getMonth()].slice(0,3)}</b></div>
       <div class="row"><button class="btn" data-a="wk" data-n="-1" aria-label="Settimana precedente">‹</button><button class="btn" data-a="wk" data-n="0">Oggi</button><button class="btn" data-a="wk" data-n="1" aria-label="Settimana successiva">›</button><button class="btn pri" data-a="ev-new">+ Impegno</button></div>
     </div>
-    <div class="cal"><div class="calin">
+    <div class="cal" data-lenis-prevent-horizontal><div class="calin">
       <div></div>${keys.map((k,i)=>`<div class="calhd ${k===t?'today':''}"><small>${DAYS[i]}</small><b>${pd(k).getDate()}</b></div>`).join('')}
       <div class="hours" style="height:${(H1-H0)*PH}px">${[...Array(H1-H0)].map((_,i)=>i?`<span style="top:${i*PH}px">${pad(H0+i)}:00</span>`:'').join('')}</div>
       ${keys.map(k=>`<div class="col ${k===t?'today':''}" data-day="${k}" style="height:${(H1-H0)*PH}px">${k===t&&nm>H0*60?`<div class="nowline" style="top:${(nm-H0*60)/60*PH}px"></div>`:''}${evsOn(k).map(e=>`<div class="ev ${e.rep?.length?'rep':''}" data-ev="${e.id}" data-day="${k}" style="top:${(e.start-H0*60)/60*PH}px;height:${Math.max(22,e.dur/60*PH-2)}px">${esc(e.title)}<small>${fmtT(e.start)}${e.dur>=45?' – '+fmtT(e.start+e.dur):''}</small></div>`).join('')}</div>`).join('')}
@@ -531,9 +541,15 @@ function drawWheel(){
   const pt=(i,r)=>[Math.sin(i/n*2*Math.PI)*r,-Math.cos(i/n*2*Math.PI)*r];
   let h='';for(let s=2;s<=10;s+=2)h+=`<polygon points="${ks.map((_,i)=>pt(i,R*s/10).join(',')).join(' ')}" fill="none" stroke="#262b38"/>`;
   ks.forEach((k,i)=>{const[x,y]=pt(i,R);const[lx,ly]=pt(i,R+30);h+=`<line x1="0" y1="0" x2="${x}" y2="${y}" stroke="#262b38"/><text x="${lx}" y="${ly+4}" text-anchor="middle" fill="#a3a9b8" style="font:500 12px Manrope,sans-serif">${esc(k)} ${w[k]}</text>`});
-  h+=`<polygon points="${ks.map((k,i)=>pt(i,R*w[k]/10).join(',')).join(' ')}" fill="rgba(170,181,255,.16)" stroke="#aab5ff" stroke-width="1.5"/>`;
-  ks.forEach((k,i)=>{const[x,y]=pt(i,R*w[k]/10);h+=`<circle cx="${x}" cy="${y}" r="4" fill="#eef0f5"/>`});
+  h+=`<polygon id="wpoly" fill="rgba(170,181,255,.16)" stroke="#aab5ff" stroke-width="1.5"/>`+ks.map(()=>'<circle class="wdot" r="4" fill="#eef0f5"/>').join('');
   svg.innerHTML=h;
+  // la forma passa dai valori di prima ai nuovi (all'apertura parte dal centro)
+  const to=ks.map(k=>w[k]),from=drawWheel.v&&drawWheel.v.length===n?drawWheel.v:to.map(()=>0),cur={...from};
+  const paint=()=>{const ps=ks.map((_,i)=>pt(i,R*cur[i]/10));svg.querySelector('#wpoly').setAttribute('points',ps.map(p=>p.join(',')).join(' '));
+    svg.querySelectorAll('.wdot').forEach((c,i)=>{c.setAttribute('cx',ps[i][0]);c.setAttribute('cy',ps[i][1])})};
+  drawWheel.v=to;
+  if(G()&&!RM&&from.some((x,i)=>x!==to[i])){paint();gsap.to(cur,{...Object.assign({},to),duration:.6,ease:'power3.out',onUpdate:paint})}
+  else{Object.assign(cur,to);paint()}
 }
 function wheelPointer(e){
   const svg=$('#wheel');const b=svg.getBoundingClientRect();const x=(e.clientX-b.left)/b.width*400-200,y=(e.clientY-b.top)/b.height*400-200;
@@ -551,7 +567,7 @@ views.mappe=()=>{
       <div class="row">${M.list.map((m,i)=>`<button class="btn ${i===M.cur?'pri':''}" data-a="map-go" data-i="${i}">${esc(m.root.text)}</button>`).join('')}<button class="btn" data-a="map-new">+ Nuova mappa</button></div>
       <div class="row">${selNode?`<button class="btn" data-a="node-add">+ Ramo</button><button class="btn" data-a="node-edit">Rinomina</button>${selNode!=='r'?'<button class="btn" data-a="node-del">Elimina ramo</button>':(M.list.length>1?'<button class="btn" data-a="map-del">Elimina mappa</button>':'')}`:'<span class="sm mut">Tocca un nodo per modificarlo · doppio tocco per rinominare</span>'}</div>
     </div>
-    <div class="mapbox" id="mapbox"><div class="mapin" id="mapin"></div></div>
+    <div class="mapbox" id="mapbox" data-lenis-prevent><div class="mapin" id="mapin"></div></div>
   </section></div>`;
 };
 function drawMap(){
@@ -574,7 +590,7 @@ function drawMap(){
   // edges + add buttons using measured widths
   const svg=box.querySelector('svg');let e='';const far={r:null};
   const wOf=id=>box.querySelector(`[data-node="${id}"]`).offsetWidth;
-  const edge=(x1,y1,x2,y2)=>{const mx=(x1+x2)/2;return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="#3a4152" stroke-width="1.5"/>`};
+  const edge=(x1,y1,x2,y2)=>{const mx=(x1+x2)/2;return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="#3a4152" stroke-width="1.5" pathLength="1" stroke-dasharray="1"/>`};
   const walk=(n,px,py)=>{(n.c||[]).forEach(c=>{const p=pos[c.id];const nx=ox+p.x,ny=oy+p.y;e+=edge(px==null?ox+p.dir*75:px,py==null?oy:py,nx,ny);const fx=nx+p.dir*wOf(c.id);walk(c,fx,ny)})};
   walk(root,null,null);
   svg.innerHTML=e;
@@ -590,7 +606,7 @@ views.note=()=>{
   return `<div class="notes">
   <section class="c"><div class="row" style="flex-wrap:nowrap;margin-bottom:10px"><input type="text" id="noteq" placeholder="Cerca nelle note" value="${esc(noteQ)}"><button class="btn pri rnd" data-a="note-new" aria-label="Nuova nota" style="flex:none">+</button></div>
     ${list.map(n=>`<button class="nl ${n.id===curNote?'on':''}" data-a="note-go" data-id="${n.id}"><b>${esc(n.title||'Senza titolo')}</b><small>${new Date(n.u).toLocaleDateString('it-IT',{day:'numeric',month:'short'})} · ${esc(n.body.slice(0,40))}</small></button>`).join('')||'<p class="sm mut">Nessuna nota.</p>'}</section>
-  <section class="c">${cur?`<input type="text" id="note-title" value="${esc(cur.title)}" placeholder="Titolo" style="font:700 26px 'Barlow Condensed',sans-serif;border:0;background:none;padding:4px 0">
+  <section class="c">${cur?`<input type="text" id="note-title" value="${esc(cur.title)}" placeholder="Titolo" style="font:600 26px 'Barlow Condensed',sans-serif;border:0;background:none;padding:4px 0">
     <textarea id="note-body" style="min-height:50vh;border:0;background:var(--deep)" placeholder="Scrivi…">${esc(cur.body)}</textarea>
     <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-a="note-del">Elimina nota</button></div>`
     :`<div class="empty">Idee, liste, riflessioni: tutto quello che non è un impegno sta qui.<br><br><button class="btn pri" data-a="note-new">Scrivi la prima nota</button></div>`}</section></div>`;
@@ -697,11 +713,134 @@ views.io=()=>{
   </section></div>`;
 };
 
+/* ---------- animazioni (GSAP) ----------
+   GSAP si carica dopo la pagina e non è indispensabile: senza, tutto funziona uguale ma senza movimento.
+   Sul server arriva da vendor/, dentro claude.ai da jsDelivr. Con «riduci movimento» non si anima nulla. */
+const G=()=>window.gsap;
+let shown=[],lenis=null;
+(()=>{
+  const base=P?'vendor/':'https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/';
+  const sri={'gsap.min.js':'sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f','Flip.min.js':'sha384-xR88kf2b8M3o5d6ggk7esxOrWIOpcbo46xvxry4lyanM4R2V7ZMwCgrEwNOfsQt0'};
+  const lbase=P?'vendor/':'https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/',lsri='sha384-z+kih++H4MusvnV4RVSUxpzFn/GVoeNl+dnM4RUkmy8lIBvvB4E1q9sINYhS9Bcj';
+  const load=(f,b=base,h=sri[f])=>new Promise((ok,ko)=>{const x=document.createElement('script');x.src=b+f;if(!P){x.integrity=h;x.crossOrigin='anonymous'}x.onload=ok;x.onerror=ko;document.head.append(x)});
+  load('gsap.min.js').then(()=>load('Flip.min.js')).then(()=>{
+    gsap.registerPlugin(Flip);gsap.defaults({ease:'power3.out',duration:.45});
+    $('#nav').classList.add('ind');moveInd(false);
+    if(performance.now()<2500&&!RM){animate(null,true,0);blurIn($('#hello'))}   // appena aperta: entrata della pagina
+    // Lenis: rotella e trackpad scorrono morbidi; il dito resta nativo (syncTouch spento), i riquadri interni scorrono da soli
+    if(!RM)load('lenis.min.js',lbase,lsri).then(()=>{
+      lenis=new Lenis({allowNestedScroll:true,anchors:false});
+      gsap.ticker.add(t=>lenis.raf(t*1000));gsap.ticker.lagSmoothing(0);
+    }).catch(()=>{});
+  }).catch(()=>{});
+})();
+// fondo della scheda attiva nel menu
+function moveInd(slide){
+  const nav=$('#nav'),a=nav.querySelector('a.on'),ind=$('#navind');if(!G()||!a)return;
+  const v={x:a.offsetLeft,y:a.offsetTop,width:a.offsetWidth,height:a.offsetHeight};
+  slide&&!RM&&ind.dataset.on?gsap.to(ind,{...v,duration:.4,overwrite:true}):gsap.set(ind,v);ind.dataset.on=1;
+}
+/* Le tre funzioni che seguono sono adattate da React Bits di David Haz (github.com/DavidHDev/react-bits),
+   licenza MIT + Commons Clause: ClickSpark (scintille), BlurText (titolo che entra a fuoco) e SwipeToast (avviso da
+   scorrere via). Riscritte in JavaScript semplice con GSAP, senza React. */
+// ClickSpark: otto trattini che partono dal centro di un elemento, nel colore dell'accento
+const sparks=[];
+function spark(el){
+  if(!G()||RM||!el)return;const cv=$('#sparks'),r=el.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+  if(cv.width!==innerWidth*dpr||cv.height!==innerHeight*dpr){cv.width=innerWidth*dpr;cv.height=innerHeight*dpr}
+  const b={x:r.left+r.width/2,y:r.top+r.height/2,p:0,rot:Math.random()};sparks.push(b);
+  gsap.to(b,{p:1,duration:.5,ease:'none',onComplete:()=>sparks.splice(sparks.indexOf(b),1)});
+  if(sparks.length===1)gsap.ticker.add(drawSparks);
+}
+function drawSparks(){
+  const cv=$('#sparks'),x=cv.getContext('2d'),dpr=cv.width/innerWidth;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,innerWidth,innerHeight);
+  x.strokeStyle='#aab5ff';x.lineWidth=2;x.lineCap='round';
+  for(const b of sparks){const e=1-Math.pow(1-b.p,3),d=8+22*e,l=10*Math.pow(1-b.p,1.6);x.globalAlpha=b.p<.55?1:1-(b.p-.55)/.45;
+    for(let i=0;i<8;i++){const a=(i/8+b.rot)*Math.PI*2,c=Math.cos(a),s=Math.sin(a);x.beginPath();x.moveTo(b.x+c*d,b.y+s*d);x.lineTo(b.x+c*(d+l),b.y+s*(d+l));x.stroke()}}
+  x.globalAlpha=1;if(!sparks.length){gsap.ticker.remove(drawSparks);x.clearRect(0,0,innerWidth,innerHeight)}
+}
+// BlurText: le parole del titolo arrivano una alla volta, da sfocate a nitide (solo all'apertura)
+function blurIn(h){
+  const t=h?.firstChild;if(t?.nodeType!==3)return;const txt=t.nodeValue,box=document.createElement('span');
+  box.innerHTML=txt.split(' ').map(w=>`<span style="display:inline-block">${esc(w)}</span>`).join(' ');t.replaceWith(box);
+  gsap.from(box.children,{filter:'blur(10px)',autoAlpha:0,y:-10,duration:.6,stagger:.1,onComplete:()=>box.replaceWith(document.createTextNode(h.firstChild===box?box.textContent:txt))});
+}
+// SwipeToast: l'avviso si trascina di lato; oltre metà strada se ne va, altrimenti torna al suo posto
+(()=>{
+  const el=$('#toast');let sx=null,dx=0;
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('button')||!G())return;sx=e.clientX;dx=0;el.setPointerCapture(e.pointerId);gsap.killTweensOf(el)});
+  el.addEventListener('pointermove',e=>{if(sx==null)return;dx=e.clientX-sx;gsap.set(el,{x:dx,autoAlpha:1-Math.min(1,Math.abs(dx)/(el.offsetWidth*.9))})});
+  const up=()=>{if(sx==null)return;sx=null;
+    if(Math.abs(dx)>el.offsetWidth*.35){clearTimeout(tt);gsap.to(el,{x:Math.sign(dx)*el.offsetWidth,autoAlpha:0,duration:.25,ease:'power2.in',onComplete:()=>{el.style.display='none';gsap.set(el,{x:0})}})}
+    else gsap.to(el,{x:0,autoAlpha:1,duration:.4,ease:'back.out(2)'})};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+})();
+function popIn(el){if(G()&&!RM)gsap.fromTo(el,{y:12,scale:.98,autoAlpha:0},{y:0,scale:1,autoAlpha:1,duration:.3,clearProps:'transform,opacity,visibility'})}
+// numeri: il primo testo dell'elemento («1.250 €», «7.5», «58%»)
+const NUMSEL='.big,.kpi b,.nums b,.streak .n,.ring text,.wrow .v';
+const NUMRE=/[-−]?\d+(?:\.\d{3})*(?:[.,]\d+)?/;
+function numOf(e){const t=e.firstChild;if(t?.nodeType!==3)return null;const m=t.nodeValue.match(NUMRE);if(!m)return null;
+  const it=/,/.test(m[0])||/\.\d{3}(?!\d)/.test(m[0]);return parseFloat((it?m[0].replace(/\./g,'').replace(',','.'):m[0]).replace('−','-'))}
+function countUp(e,from){
+  const t=e.firstChild,s=t.nodeValue,m=s.match(NUMRE),to=numOf(e);if(to==null||from==null||from===to)return;
+  const dm=m[0].match(/[.,](\d+)$/),dec=dm&&!/\.\d{3}$/.test(m[0])||/,/.test(m[0])?(dm?.[1].length||0):0,it=/,|€/.test(s)||/\.\d{3}(?!\d)/.test(m[0]),neg=m[0][0];
+  const f=it?new Intl.NumberFormat('it-IT',{minimumFractionDigits:dec,maximumFractionDigits:dec}):null;
+  const fmt=v=>{let x=it?f.format(Math.abs(v)):Math.abs(v).toFixed(dec);return (v<0?(neg==='−'?'−':'-'):'')+x};
+  const o={v:from};gsap.to(o,{v:to,duration:.7,onUpdate:()=>t.nodeValue=s.replace(m[0],fmt(o.v)),onComplete:()=>t.nodeValue=s});
+}
+// stato visibile prima di un nuovo disegno, per animare da lì
+function snap(){
+  const m=new Map();
+  document.querySelectorAll('#main .c[data-card]').forEach(c=>{const id=c.dataset.card;
+    c.querySelectorAll(NUMSEL).forEach((e,i)=>m.set(id+'n'+i,numOf(e)));
+    c.querySelectorAll('.bar i').forEach((e,i)=>m.set(id+'b'+i,parseFloat(e.style.width)||0));
+    c.querySelectorAll('.ring .arc').forEach((e,i)=>m.set(id+'r'+i,+e.getAttribute('stroke-dashoffset')));
+    c.querySelectorAll('.glass i,.sleepbars span,.months .pr i').forEach((e,i)=>m.set(id+'h'+i,parseFloat(e.style.height)||0));
+    c.querySelectorAll('.chk,.dots i,.segs button').forEach((e,i)=>m.set(id+'o'+i,e.classList.contains('on')));
+  });
+  return m;
+}
+function animate(old,enter,dir){
+  const main=$('#main'),cards=[...main.querySelectorAll('.c[data-card]')],tl=gsap.timeline();
+  const CL='transform,opacity,visibility';
+  if(enter)tl.from(cards,{autoAlpha:0,y:16,duration:.5,stagger:.04,clearProps:CL},0);
+  else if(dir)tl.from(cards,{autoAlpha:0,x:dir*24,duration:.35,stagger:.02,clearProps:CL},0);
+  if(!old&&!enter&&!dir)return;
+  const was=(k,d)=>enter||dir?d:old?.get(k);
+  cards.forEach(c=>{const id=c.dataset.card;
+    c.querySelectorAll(NUMSEL).forEach((e,i)=>countUp(e,was(id+'n'+i,0)));
+    c.querySelectorAll('.bar i').forEach((e,i)=>{const w=parseFloat(e.style.width)||0,f=was(id+'b'+i,0);
+      if(w>0&&f!=null&&f!==w)gsap.fromTo(e,{scaleX:f/w},{scaleX:1,duration:.6,transformOrigin:'left center',clearProps:'transform'})});
+    c.querySelectorAll('.ring .arc').forEach((e,i)=>{const to=+e.getAttribute('stroke-dashoffset'),f=enter||dir?+e.getAttribute('stroke-dasharray'):old.get(id+'r'+i);
+      if(f!=null&&f!==to)gsap.fromTo(e,{attr:{'stroke-dashoffset':f}},{attr:{'stroke-dashoffset':to},duration:enter?.9:.6})});
+    c.querySelectorAll('.glass i,.sleepbars span,.months .pr i').forEach((e,i)=>{const h=parseFloat(e.style.height)||0,f=was(id+'h'+i,0);
+      if(e.matches('.glass i')&&h>=100&&f<100&&!enter)spark(e.parentElement);
+      if(h>0&&f!=null&&f!==h)gsap.fromTo(e,{scaleY:f/h},{scaleY:1,duration:.6,delay:enter?.15+i*.03:0,transformOrigin:'50% 100%',clearProps:'transform'})});
+    if(old&&!enter)c.querySelectorAll('.chk,.dots i,.segs button').forEach((e,i)=>{if(!e.classList.contains('on')||old.get(id+'o'+i)!==false)return;
+      gsap.fromTo(e,{scale:.6},{scale:1,duration:.4,ease:'back.out(3)',clearProps:'transform'});
+      if(e.matches('.chk')){spark(e);const w=e.closest('.li')?.querySelector('.t>.w');if(w)gsap.fromTo(w,{backgroundSize:'0% 1.5px'},{backgroundSize:'100% 1.5px',duration:.35,ease:'power2.out',clearProps:'backgroundSize'})}});
+  });
+  if(!enter&&!dir)return;
+  // movimento proprio di ogni pagina
+  const q=s=>[...main.querySelectorAll(s)];
+  if(q('.ring line').length)tl.from(q('.ring line'),{autoAlpha:0,duration:.3,stagger:{amount:.5}},.1);
+  if(q('.ev').length)tl.from(q('.ev'),{autoAlpha:0,y:-8,duration:.35,stagger:{amount:.3},clearProps:CL},.15);
+  if(q('.year i').length)tl.from(q('.year i'),{autoAlpha:0,scale:0,duration:.3,stagger:{amount:.8},clearProps:CL},.1);
+  if(enter&&q('.mapin .node,.mapin .root,.mapin .add').length){
+    tl.from(q('.mapin .root'),{autoAlpha:0,scale:.8,duration:.4,clearProps:CL},.1)
+      .from(q('.mapin path'),{attr:{'stroke-dashoffset':1},duration:.5,stagger:.03},.25)
+      .from(q('.mapin .node,.mapin .add'),{autoAlpha:0,duration:.3,stagger:.02,clearProps:'opacity,visibility'},.35);
+  }
+  if(enter&&q('.segs').length)tl.from(q('.segs button.on'),{scaleX:0,transformOrigin:'left center',duration:.25,stagger:{amount:.5},clearProps:'transform'},.15);
+}
+
 /* ---------- render ---------- */
 function render(){
   const ae=document.activeElement,aid=ae?.id,sel=ae&&'selectionStart' in ae?[ae.selectionStart,ae.selectionEnd]:null;
   const v=views[view]?view:'oggi';
   const c=get('cfg'),n=new Date();
+  const scope=[v,weekOff,finOff],enter=shown[0]!==v,dir=enter?0:Math.sign(v==='settimana'?weekOff-shown[1]:v==='finanze'?finOff-shown[2]:0);
+  const old=G()&&!RM&&!enter?snap():null;shown=scope;
   orderNav(c);
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
   {const t=new Date(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()));t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));const wn=Math.ceil(((t-Date.UTC(t.getUTCFullYear(),0,1))/864e5+1)/7);
@@ -710,9 +849,12 @@ function render(){
   $('#nav-anno').textContent=goalYear();
   $('#main').innerHTML=views[v]();
   orderCards(v,c);
+  if(v==='ruota'&&enter)drawWheel.v=null;
   if(v==='ruota')drawWheel();
   if(v==='mappe')drawMap();
   if(v==='io'&&!P)initInstall();
+  if(G()&&!RM)animate(old,enter,dir);
+  moveInd(true);
   if(v==='oggi'&&drafts.dump)$('#dump').value=drafts.dump;
   if(aid&&aid!=='dump'){const el=document.getElementById(aid);if(el){el.focus();if(sel&&'setSelectionRange' in el)try{el.setSelectionRange(...sel)}catch{}}}
 }
@@ -897,7 +1039,7 @@ function evDialog(ev,pre){
   <label for="ev-u">Durata (minuti)</label><input type="number" id="ev-u" value="${x.dur}" min="15" max="600" step="15">
   <label>Si ripete ogni</label><div class="days">${DAYS.map((d,i)=>`<label><input type="checkbox" value="${i}" ${x.rep?.includes(i)?'checked':''}><span>${d[0]}</span></label>`).join('')}</div>
   <div class="row" style="justify-content:space-between;margin-top:18px">${ev?'<button type="button" class="btn" id="ev-del">Elimina</button>':'<span></span>'}<div class="row"><button type="button" class="btn" id="ev-x">Chiudi</button><button class="btn pri" id="ev-ok">Salva</button></div></div>`;
-  const dlg=$('#dlg');dlg.showModal();
+  const dlg=$('#dlg');dlg.showModal();popIn(dlg);
   $('#ev-x').onclick=()=>dlg.close();
   if(ev)$('#ev-del').onclick=()=>{const E=get('events').items;dlg.close();removeWithUndo('events',E,E.indexOf(ev),'Impegno');render()};
   f.onsubmit=e=>{
@@ -927,7 +1069,7 @@ function restoreDialog(){
   <label for="rs-t">Oppure incolla qui</label><textarea id="rs-t" style="min-height:120px" placeholder='{"app":"lifeos", …}'></textarea>
   <p class="sm" id="rs-m" style="color:var(--warn);min-height:1.4em;margin:8px 0 0"></p>
   <div class="row" style="justify-content:flex-end;margin-top:10px"><button type="button" class="btn" id="rs-x">Chiudi</button><button class="btn pri">Ripristina</button></div>`;
-  const dlg=$('#dlg');dlg.showModal();$('#rs-x').onclick=()=>dlg.close();
+  const dlg=$('#dlg');dlg.showModal();popIn(dlg);$('#rs-x').onclick=()=>dlg.close();
   $('#rs-f').onchange=async e=>{const file=e.target.files[0];if(file)$('#rs-t').value=await file.text()};
   f.onsubmit=e=>{
     e.preventDefault();let o;try{o=JSON.parse($('#rs-t').value)}catch{$('#rs-m').textContent='Il testo non è un backup valido.';return}
@@ -956,14 +1098,16 @@ const NAV0=[...document.querySelectorAll('#nav a')].map(a=>a.dataset.v);   // or
 function orderNav(c){
   const nav=$('#nav'),ord=Array.isArray(c.nav)?c.nav:NAV0;
   const pos=v=>{const i=ord.indexOf(v);return i<0?NAV0.length+NAV0.indexOf(v):i};
-  [...nav.children].sort((a,b)=>pos(a.dataset.v)-pos(b.dataset.v)).forEach(a=>nav.append(a));
+  [...nav.querySelectorAll('a')].sort((a,b)=>pos(a.dataset.v)-pos(b.dataset.v)).forEach(a=>nav.append(a));
 }
 function saveCards(){const c=get('cfg');(c.layout||(c.layout={}))[view]=[...cardBox().children].map(x=>x.dataset.card).filter(Boolean);save('cfg')}
-function saveNav(){const c=get('cfg');c.nav=[...$('#nav').children].map(a=>a.dataset.v);save('cfg')}
+function saveNav(){const c=get('cfg');c.nav=[...$('#nav').querySelectorAll('a')].map(a=>a.dataset.v);save('cfg')}
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // FLIP: misura, cambia l'ordine, poi anima ogni elemento dalla vecchia posizione alla nuova
 function flip(els,mutate){
-  const r=new Map(els.map(e=>[e,e.getBoundingClientRect()]));mutate();if(RM)return;
+  if(RM)return mutate();
+  if(G()&&window.Flip){const st=Flip.getState(els);mutate();Flip.from(st,{duration:.32,ease:'power3.out'});return}
+  const r=new Map(els.map(e=>[e,e.getBoundingClientRect()]));mutate();
   els.forEach(e=>{const a=r.get(e),b=e.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;
     if(Math.abs(dx)>.5||Math.abs(dy)>.5)e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'})});
 }
@@ -1014,12 +1158,12 @@ function moveNav(x){
   const t=document.elementFromPoint(clamp(x,r.left+2,r.right-2),r.top+r.height/2)?.closest('nav a');a.style.pointerEvents='';
   if(!t||t===a)return;const b=t.getBoundingClientRect(),after=x>b.left+b.width/2;
   if((after?t.nextElementSibling:t.previousElementSibling)===a)return;
-  flip([...nav.children].filter(e=>e!==a),()=>after?t.after(a):t.before(a));
+  flip([...nav.querySelectorAll('a')].filter(e=>e!==a),()=>after?t.after(a):t.before(a));
   a.style.transform=`translateX(${x-d.gx-navX(a)}px)`;
 }
 function dropNav(){
   const a=dd.el;dd=null;a.classList.add('drop');a.style.transform='none';
-  setTimeout(()=>{a.classList.remove('lift','drop');a.style.transform='';document.body.classList.remove('dragging')},RM?0:210);
+  setTimeout(()=>{a.classList.remove('lift','drop');a.style.transform='';document.body.classList.remove('dragging');moveInd(true)},RM?0:210);
   saveNav();a.addEventListener('click',ev=>ev.preventDefault(),{once:true,capture:true});
 }
 document.addEventListener('pointerdown',e=>{
@@ -1112,7 +1256,7 @@ function start(data){
   claude.use('sample').then(s=>{sample=s}).catch(()=>{});
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
-const ro=new ResizeObserver(()=>{if(view==='mappe'&&!editNode)drawMap()});ro.observe(document.body);
+const ro=new ResizeObserver(()=>{if(view==='mappe'&&!editNode)drawMap();moveInd(false)});ro.observe(document.body);
 setInterval(()=>{if(view!=='mappe'&&!dd&&!document.activeElement?.matches('input,textarea')&&!$('#dlg').open)render()},5*60*1000);
 }
 </script>

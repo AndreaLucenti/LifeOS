@@ -168,6 +168,7 @@ html.lenis,html.lenis body{height:auto}.lenis:not(.lenis-autoToggle).lenis-stopp
 .root.sel{outline:2px solid var(--ink);outline-offset:4px}
 .add{position:absolute;width:28px;height:28px;border-radius:50%;border:1px solid var(--line2);background:var(--s2);color:var(--mut);transform:translate(-50%,-50%);padding:0;font-size:16px;line-height:1}
 .add:hover{color:var(--ink);background:var(--s3)}
+.add.del{width:24px;height:24px;font-size:15px;color:var(--neg);z-index:2}.add.del:hover{background:rgba(229,72,77,.14);border-color:var(--neg);color:var(--neg)}
 .notes{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:16px}
 @media(max-width:700px){.notes{grid-template-columns:minmax(0,1fr)}}
 .nl{display:block;width:100%;text-align:left;padding:8px 12px;border-radius:10px;border:1px solid transparent;background:none;margin-bottom:4px}
@@ -640,6 +641,11 @@ function drawMap(){
   walk(root,null,null);
   svg.innerHTML=e;
   ps.forEach(p=>{const fx=ox+p.x+p.dir*(wOf(p.n.id)+18);const b=document.createElement('button');b.className='add';b.dataset.a='node-add-to';b.dataset.id=p.n.id;b.textContent='+';b.setAttribute('aria-label','Aggiungi sotto '+p.n.text);b.style.left=fx+'px';b.style.top=(oy+p.y)+'px';if(!(p.n.c?.length))box.appendChild(b)});
+  // ramo selezionato: × sopra la sua estremità per toglierlo (anche con Canc)
+  const sp=selNode&&selNode!=='r'&&!editNode&&pos[selNode];
+  if(sp){const b=document.createElement('button');b.className='add del';b.dataset.a='node-del';b.textContent='×';b.title='Elimina ramo';
+    b.setAttribute('aria-label','Elimina il ramo '+sp.n.text+(sp.n.c?.length?' e i suoi sotto-rami':''));
+    b.style.left=(ox+sp.x+sp.dir*(wOf(selNode)-4))+'px';b.style.top=(oy+sp.y-22)+'px';box.appendChild(b)}
   if(editNode){const el=box.querySelector(`[data-node="${editNode}"]`);if(el){el.focus();const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r)}}
   if(!drawMap.centered){const mb=$('#mapbox');mb.scrollLeft=(Wd-bw)/2;mb.scrollTop=(Hd-bh)/2;drawMap.centered=true}
 }
@@ -941,7 +947,7 @@ document.addEventListener('click',async e=>{
    case'map-del':{const M=get('maps');const i0=M.cur;const [m]=M.list.splice(i0,1);M.cur=0;selNode=null;save('maps');toast('Mappa eliminata',()=>{M.list.splice(i0,0,m);M.cur=i0;save('maps')});break}
    case'node-add':case'node-add-to':{const M=get('maps');const root=M.list[M.cur].root;const id=b.dataset.id||selNode;const[nd]=findNode(root,id);const nn={id:uid(),text:'Nuovo ramo',c:[]};(nd.c||(nd.c=[])).push(nn);selNode=nn.id;editNode=nn.id;save('maps');break}
    case'node-edit':editNode=selNode;break;
-   case'node-del':{const M=get('maps');const root=M.list[M.cur].root;const[nd,p]=findNode(root,selNode);const j=p.c.indexOf(nd);p.c.splice(j,1);selNode=null;save('maps');toast('Ramo eliminato',()=>{p.c.splice(j,0,nd);save('maps')});break}
+   case'node-del':{const M=get('maps');const root=M.list[M.cur].root;const[nd,p]=findNode(root,selNode);const j=p.c.indexOf(nd);p.c.splice(j,1);selNode=null;save('maps');toast(nd.c?.length?`Ramo eliminato con ${nd.c.length} sotto-rami`:'Ramo eliminato',()=>{p.c.splice(j,0,nd);save('maps')});break}
    case'note-new':{const N=get('notes').items;const x={id:uid(),title:'',body:'',u:Date.now()};N.push(x);curNote=x.id;save('notes');render();$('#note-title')?.focus();return}
    case'note-go':curNote=b.dataset.id;break;
    case'note-del':{const N=get('notes').items;removeWithUndo('notes',N,N.findIndex(x=>x.id===curNote),'Nota');curNote=null;break}
@@ -972,6 +978,7 @@ document.addEventListener('keydown',e=>{
   const nd=e.target.closest?.('[data-node]');
   if(nd&&editNode===nd.dataset.node&&e.key==='Enter'){e.preventDefault();nd.blur()}
   else if(nd&&!editNode&&e.key==='Enter'){selNode=nd.dataset.node;render()}
+  else if(view==='mappe'&&!editNode&&selNode&&selNode!=='r'&&/^(Delete|Backspace)$/.test(e.key)&&!e.target.closest?.('input,textarea,[contenteditable=true]')){e.preventDefault();$('[data-a="node-del"]')?.click()}
   if(e.key==='Escape'&&editNode){editNode=null;render()}
 });
 document.addEventListener('focusout',e=>{

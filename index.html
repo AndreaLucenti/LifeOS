@@ -124,9 +124,10 @@ html.lenis,html.lenis body{height:auto}.lenis:not(.lenis-autoToggle).lenis-stopp
 .calhd.today small,.calhd.today b{color:var(--ac)}
 .hours{position:relative}
 .hours span{position:absolute;right:8px;font:500 11px "JetBrains Mono",monospace;color:var(--dim);transform:translateY(-50%)}
-.col{position:relative;border-left:1px solid var(--line);background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% 44px;touch-action:pan-y}
+.col{position:relative;border-left:1px solid var(--line);background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% 44px;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ghost{position:absolute;left:4px;right:4px;height:22px;border-radius:8px;border:1px dashed var(--ac);background:rgba(170,181,255,.08);pointer-events:none;animation:ghost .45s linear}@keyframes ghost{from{opacity:0;transform:scaleY(.5)}}
 .col.today{background-color:rgba(238,240,245,.025)}
-.ev{position:absolute;left:4px;right:4px;border-radius:8px;padding:4px 8px;background:var(--s3);border:1px solid var(--line2);border-left:2px solid var(--ac);font-size:12px;font-weight:500;line-height:1.25;overflow:hidden;cursor:grab;touch-action:none;user-select:none}
+.ev{position:absolute;left:4px;right:4px;border-radius:8px;padding:4px 8px;background:var(--s3);border:1px solid var(--line2);border-left:2px solid var(--ac);font-size:12px;font-weight:500;line-height:1.25;overflow:hidden;cursor:grab;touch-action:pan-x pan-y;user-select:none;-webkit-touch-callout:none}
 .ev small{display:block;font:500 11px "JetBrains Mono",monospace;color:var(--mut)}
 .ev.drag{cursor:grabbing;z-index:5;background:#2b3142;border-color:var(--ac);box-shadow:0 12px 24px -12px rgba(0,0,0,.7)}
 .ev.rep{background:var(--s2);border-left-color:var(--dim)}
@@ -534,7 +535,7 @@ views.settimana=()=>{
       <div class="hours" style="height:${(H1-H0)*PH}px">${[...Array(H1-H0)].map((_,i)=>i?`<span style="top:${i*PH}px">${pad(H0+i)}:00</span>`:'').join('')}</div>
       ${keys.map(k=>`<div class="col ${k===t?'today':''}" data-day="${k}" style="height:${(H1-H0)*PH}px">${k===t&&nm>H0*60?`<div class="nowline" style="top:${(nm-H0*60)/60*PH}px"></div>`:''}${(evs=>{const L=lanes(evs);return evs.map(e=>{const q=L.get(e.id);return `<div class="ev ${e.rep?.length?'rep':''} ${e.all==='work'?'work':''}" data-ev="${e.id}" data-day="${k}" style="top:${(e.start-H0*60)/60*PH}px;height:${Math.max(22,e.dur/60*PH-2)}px${q.n>1?`;left:calc(4px + (100% - 8px) * ${q.lane}/${q.n});right:auto;width:calc((100% - 8px)/${q.n} - 2px)`:''}">${esc(e.title)}<small>${fmtT(e.start)}${e.dur>=45?' – '+fmtT(e.start+e.dur):''}</small></div>`}).join('')})(evsOn(k).filter(e=>e.all!=='day'))}</div>`).join('')}
     </div></div>
-    <p class="sm mut" style="margin:10px 0 0">Tocca un impegno per modificarlo, trascinalo per spostarlo, tocca uno spazio vuoto per crearne uno.</p>
+    <p class="sm mut" style="margin:10px 0 0">Tocca un impegno per aprirlo, tienilo premuto e trascinalo per spostarlo. Tieni premuto uno spazio vuoto per crearne uno.</p>
   </section>
   <section class="c">
     <div class="lab"><b>${ic('grid')}La settimana in numeri</b></div>
@@ -1110,24 +1111,39 @@ async function sortThoughts(btn){
 }
 
 /* ---------- calendar: drag + dialog ---------- */
-let drag=null;
+// Il calendario scorre col dito. Tenendo premuto uno spazio vuoto nasce un impegno; col dito un impegno
+// si sposta dopo averlo tenuto premuto (col mouse basta trascinarlo); un tocco breve lo apre.
+let drag=null,hold=null;const HOLD=450;
+function holdOff(){if(hold){clearTimeout(hold.t);hold.g.remove();hold=null}}
 document.addEventListener('pointerdown',e=>{
+  if(e.button>0)return;
   const ev=e.target.closest('.ev');
-  if(ev){e.preventDefault();const r=ev.getBoundingClientRect();drag={el:ev,id:ev.dataset.ev,day:ev.dataset.day,x0:e.clientX,y0:e.clientY,top0:parseFloat(ev.style.top),moved:false};ev.setPointerCapture(e.pointerId);return}
+  if(ev){const touch=e.pointerType!=='mouse';
+    drag={el:ev,id:ev.dataset.ev,day:ev.dataset.day,x0:e.clientX,y0:e.clientY,top0:parseFloat(ev.style.top),moved:false,armed:!touch,held:false,pid:e.pointerId};
+    if(touch)drag.t=setTimeout(()=>{if(drag&&!drag.moved){drag.armed=drag.held=true;ev.classList.add('drag');navigator.vibrate?.(10)}},HOLD);
+    else{e.preventDefault();ev.setPointerCapture(e.pointerId)}
+    return}
   const col=e.target.closest('.col');
-  if(col&&e.target===col){const r=col.getBoundingClientRect();const m=Math.floor(((e.clientY-r.top)/PH*60+H0*60)/30)*30;evDialog(null,{date:col.dataset.day,start:clamp(m,H0*60,H1*60-30)})}
+  if(col&&e.target===col){const r=col.getBoundingClientRect();const m=clamp(Math.floor(((e.clientY-r.top)/PH*60+H0*60)/30)*30,H0*60,H1*60-30);
+    const g=document.createElement('div');g.className='ghost';g.style.top=(m-H0*60)/60*PH+'px';col.appendChild(g);
+    hold={x0:e.clientX,y0:e.clientY,pid:e.pointerId,g,t:setTimeout(()=>{const h=hold;hold=null;h.g.remove();navigator.vibrate?.(10);evDialog(null,{date:col.dataset.day,start:m})},HOLD)}}
 });
 document.addEventListener('pointermove',e=>{
-  if(!drag)return;const dx=e.clientX-drag.x0,dy=e.clientY-drag.y0;if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+  if(hold&&e.pointerId===hold.pid&&Math.hypot(e.clientX-hold.x0,e.clientY-hold.y0)>8)holdOff();
+  if(!drag)return;const dx=e.clientX-drag.x0,dy=e.clientY-drag.y0;
+  if(!drag.armed){if(Math.hypot(dx,dy)>8){clearTimeout(drag.t);drag=null}return}   // col dito senza attesa: scorre
+  if(!drag.moved&&Math.hypot(dx,dy)<5)return;
   drag.moved=true;drag.el.classList.add('drag');
   const top=clamp(Math.round((drag.top0+dy)/(PH/4))*(PH/4),0,(H1-H0)*PH-PH/4);drag.el.style.top=top+'px';
   const cols=[...document.querySelectorAll('.col')];const col=cols.find(c=>{const r=c.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<r.right})||cols.find(c=>c.dataset.day===drag.day);
   drag.target=col.dataset.day;drag.el.style.transform=`translateX(${col.getBoundingClientRect().left-drag.el.parentElement.getBoundingClientRect().left}px)`;
   drag.start=H0*60+Math.round(top/PH*60);
 });
+document.addEventListener('touchmove',e=>{if(drag?.armed&&e.cancelable)e.preventDefault()},{passive:false});
+addEventListener('pointercancel',()=>{holdOff();if(drag){clearTimeout(drag.t);const m=drag.moved;drag.el.classList.remove('drag');drag=null;if(m)render()}});
 document.addEventListener('pointerup',()=>{
-  if(!drag)return;const d=drag;drag=null;const E=get('events').items;const ev=E.find(x=>x.id===d.id);if(!ev)return;
-  if(!d.moved)return evDialog(ev);
+  holdOff();if(!drag)return;const d=drag;drag=null;clearTimeout(d.t);const E=get('events').items;const ev=E.find(x=>x.id===d.id);if(!ev)return;
+  if(!d.moved){d.el.classList.remove('drag');return d.held?null:evDialog(ev)}
   const old={...ev,rep:ev.rep?.slice()};
   ev.start=d.start;if(ev.all==='work'&&ev.start!==old.start)delete ev.all;
   if(d.target!==d.day){if(ev.rep?.length){const sh=wd(pd(d.target))-wd(pd(d.day));ev.rep=ev.rep.map(v=>(v+sh+7)%7)}else ev.date=d.target}
@@ -1317,7 +1333,7 @@ function endPointer(e){
 }
 document.addEventListener('pointerup',endPointer);document.addEventListener('pointercancel',endPointer);
 document.addEventListener('dragstart',e=>{if(e.target.closest?.('nav a'))e.preventDefault()});
-document.addEventListener('contextmenu',e=>{if(dd||press)e.preventDefault()});
+document.addEventListener('contextmenu',e=>{if(dd||press||e.target.closest?.('.ev,.col'))e.preventDefault()});
 // da tastiera: focus sulla maniglia e frecce
 document.addEventListener('keydown',e=>{
   const g=e.target.closest?.('.grip');if(!g||!/^Arrow(Up|Left|Down|Right)$/.test(e.key))return;e.preventDefault();

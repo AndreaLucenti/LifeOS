@@ -24,6 +24,8 @@ button{cursor:pointer}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;justify-content:space-between;margin-bottom:24px}
 h1{font:600 clamp(32px,4vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0}
 h1::first-letter{text-transform:uppercase}
+
+.daynav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}.daynav #day-d{width:auto;flex:none;min-height:36px;padding-block:4px}.daynav .btn[disabled]{opacity:.35;pointer-events:none}
 h1 small{display:block;font:500 14px/1.4 Manrope,sans-serif;color:var(--dim);margin-top:4px}
 nav{position:relative;display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--s1);border:1px solid var(--line);box-shadow:var(--lift);overflow-x:auto;max-width:100%}
 nav a{flex:none;padding:8px 12px;border-radius:8px;color:var(--mut);text-decoration:none;font-weight:500;font-size:15px;min-height:40px;display:flex;align-items:center;transition:background-color .15s var(--ease),color .15s var(--ease)}
@@ -163,6 +165,8 @@ html.lenis,html.lenis body{height:auto}.lenis:not(.lenis-autoToggle).lenis-stopp
 .node:hover{background:var(--s3)}
 .node.l{transform:translate(-100%,-50%)}
 .node.sel{background:var(--s3);border-color:var(--ac)}
+.node{touch-action:none}.node.mdrag{z-index:5;pointer-events:none;box-shadow:var(--lift);transition:none;cursor:grabbing}
+.node.drop,.root.drop{outline:2px dashed var(--ac);outline-offset:3px}body.mdragging,body.mdragging *{cursor:grabbing}
 .node[contenteditable=true]{text-overflow:clip;cursor:text;outline:2px solid var(--ac)}
 .root{position:absolute;width:148px;height:148px;border-radius:50%;transform:translate(-50%,-50%);display:grid;place-items:center;text-align:center;padding:16px;background:var(--ac);font:600 22px/1.05 "Barlow Condensed",sans-serif;cursor:pointer;border:0;color:var(--on-ac)}
 .root.sel{outline:2px solid var(--ink);outline-offset:4px}
@@ -285,6 +289,7 @@ function parseDur(s){
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const today=()=>dk(new Date());
+const curDay=()=>dk(addD(new Date(),dayOff));   // il giorno aperto in Oggi: oggi o un giorno passato
 const ICON={
  money:'<path d="M3 7h18v12H3zM3 11h18M7 15h3"/>',
  water:'<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
@@ -405,11 +410,11 @@ $('#toast-u').onclick=()=>{undoFn?.();$('#toast').style.display='none';render()}
 function removeWithUndo(k,arr,i,label){const [x]=arr.splice(i,1);save(k);toast(label+' eliminato',()=>{arr.splice(i,0,x);save(k)})}
 
 /* ---------- views ---------- */
-let view='oggi',weekOff=0,selNode=null,editNode=null,curNote=null,noteQ='';
+let view='oggi',weekOff=0,dayOff=0,selNode=null,editNode=null,curNote=null,noteQ='';
 const views={};
 
 views.oggi=()=>{
-  const c=get('cfg'),t=today(),d=day(t),now=new Date();
+  const c=get('cfg'),t=curDay(),d=day(t),now=dayOff?new Date(pd(t).setHours(23,59)):new Date();
   const p=pct(d);const R=52,C=2*Math.PI*R;
   const dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
   const last7=[...Array(7)].map((_,i)=>dk(addD(now,i-6)));
@@ -420,14 +425,18 @@ views.oggi=()=>{
   const mv=Math.min(1,d.move/c.moveGoal);
   const topDone=d.top.filter(x=>x.t.trim()&&x.d).length,topN=d.top.filter(x=>x.t.trim()).length;
   const past=[...Array(14)].map((_,i)=>dk(addD(now,-i-1))).map(k=>[k,day(k).line]).filter(x=>x[1]);
-  return `<div class="grid">
+  return `<div class="daynav"><button class="btn rnd" data-a="day" data-n="-1" aria-label="Giorno prima">‹</button>
+    <input type="date" id="day-d" value="${t}" max="${today()}" aria-label="Giorno da vedere e modificare">
+    <button class="btn rnd" data-a="day" data-n="1" aria-label="Giorno dopo" ${dayOff?'':'disabled'}>›</button>
+    ${dayOff?`<button class="btn" data-a="day" data-n="0">Torna a oggi</button><span class="sm mut">Stai modificando un giorno passato</span>`:''}</div>
+  <div class="grid">
   <section class="c s3" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
     <svg class="ring" viewBox="0 0 130 130" width="130" height="130" style="margin:0 auto" role="img" aria-label="${p}% della giornata">
       ${[...Array(24)].map((_,i)=>{const a=i/24*2*Math.PI,x=Math.sin(a),y=-Math.cos(a);return `<line class="${i<=now.getHours()?'hour':'tick'}" x1="${(65+x*60).toFixed(1)}" y1="${(65+y*60).toFixed(1)}" x2="${(65+x*(i%6?63:64)).toFixed(1)}" y2="${(65+y*(i%6?63:64)).toFixed(1)}" stroke-width="1.5" stroke-linecap="round"/>`}).join('')}
       <circle class="trk" cx="65" cy="65" r="${R}" fill="none" stroke-width="10"/>
       <circle class="arc" cx="65" cy="65" r="${R}" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p/100)}" transform="rotate(-90 65 65)"/>
       <text x="65" y="76" text-anchor="middle">${p}%</text></svg>
-    <div><div class="row" style="justify-content:space-between"><span class="sm mut">Oggi fatto</span><span class="sm mut">${MONTHS[now.getMonth()]} ${now.getFullYear()}</span></div>
+    <div><div class="row" style="justify-content:space-between"><span class="sm mut">${dayOff?'Fatto':'Oggi fatto'}</span><span class="sm mut">${MONTHS[now.getMonth()]} ${now.getFullYear()}</span></div>
     <div class="bar" style="margin-top:8px"><i style="width:${now.getDate()/dim*100}%"></i></div>
     <div class="sm mut" style="margin-top:6px">Giorno ${now.getDate()} di ${dim} del mese</div></div>
   </section>
@@ -465,17 +474,17 @@ views.oggi=()=>{
     <div class="lab"><b>${ic('move')}Movimento</b><span>obiettivo ${c.moveGoal} min</span></div>
     <div class="row" style="gap:18px;flex-wrap:nowrap">
       <svg viewBox="0 0 100 100" width="104" height="104" class="ring" style="flex:none"><circle class="trk" cx="50" cy="50" r="40" fill="none" stroke-width="8"/><circle class="arc" cx="50" cy="50" r="40" fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="${2*Math.PI*40}" stroke-dashoffset="${2*Math.PI*40*(1-mv)}" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle" style="font-size:28px">${d.move}</text></svg>
-      <div class="row" style="gap:6px"><button class="btn" data-a="move" data-n="-5">−5</button><button class="btn" data-a="move" data-n="5">+5</button><button class="btn pri" data-a="move" data-n="15">+15</button><span class="sm mut" style="width:100%">minuti di movimento oggi</span></div>
+      <div class="row" style="gap:6px"><button class="btn" data-a="move" data-n="-5">−5</button><button class="btn" data-a="move" data-n="5">+5</button><button class="btn pri" data-a="move" data-n="15">+15</button><span class="sm mut" style="width:100%">minuti di movimento ${dayOff?'quel giorno':'oggi'}</span></div>
     </div>
   </section>
 
   <section class="c s7">
-    <div class="lab"><b>${ic('hab')}Abitudini</b><span>${c.habits.filter(h=>d.habits[h.id]).length}/${c.habits.length} oggi</span></div>
+    <div class="lab"><b>${ic('hab')}Abitudini</b><span>${c.habits.filter(h=>d.habits[h.id]).length}/${c.habits.length} ${dayOff?'quel giorno':'oggi'}</span></div>
     ${c.habits.map(h=>{let st=0;for(let i=0;i<365;i++){const k=dk(addD(now,-i));if(day(k).habits[h.id])st++;else if(i>0)break}
       return `<div class="li ${d.habits[h.id]?'done':''}"><button class="chk ${d.habits[h.id]?'on':''}" data-a="hab" data-id="${h.id}" aria-label="${esc(h.name)}"></button><span class="t"><span class="w">${esc(h.name)}</span></span><span class="dots">${last7.map((k,i)=>`<i class="${day(k).habits[h.id]?'on':''} ${i===6?'now':''}"></i>`).join('')}</span><span class="sm mut" style="width:30px;text-align:right">${st}g</span></div>`}).join('')||'<div class="empty">Aggiungi le tue abitudini nella sezione Io.</div>'}
   </section>
   <section class="c s5">
-    <div class="lab"><b>${ic('book')}Lettura</b><span>oggi</span></div>
+    <div class="lab"><b>${ic('book')}Lettura</b><span>${dayOff?'quel giorno':'oggi'}</span></div>
     <div style="font-weight:500;font-size:18px">${esc(c.book.title)}</div>
     <div class="big" style="margin:8px 0">${d.pages}<small>/ ${c.book.goal} pagine</small></div>
     <div class="bar"><i style="width:${Math.min(100,d.pages/c.book.goal*100)}%"></i></div>
@@ -490,7 +499,7 @@ views.oggi=()=>{
   </section>
   <section class="c s6">
     <div class="lab"><b>${ic('pen')}Una riga al giorno</b><span>${now.getDate()} ${MONTHS[now.getMonth()]}</span></div>
-    <textarea id="line" placeholder="Cosa vale la pena ricordare di oggi?" style="min-height:64px">${esc(d.line)}</textarea>
+    <textarea id="line" placeholder="Cosa vale la pena ricordare di ${dayOff?'quel giorno':'oggi'}?" style="min-height:64px">${esc(d.line)}</textarea>
     <div style="margin-top:8px;max-height:190px;overflow:auto">${past.map(([k,l])=>{const x=pd(k);return `<div class="entry"><b>${DAYS[wd(x)]} ${x.getDate()}</b>${esc(l)}</div>`}).join('')||'<div class="sm mut" style="padding-top:6px">Le righe dei giorni passati appariranno qui.</div>'}</div>
   </section>
   </div>`;
@@ -611,7 +620,7 @@ views.mappe=()=>{
   return `<div class="grid"><section class="c">
     <div class="row" style="justify-content:space-between;margin-bottom:12px">
       <div class="row">${M.list.map((m,i)=>`<button class="btn ${i===M.cur?'pri':''}" data-a="map-go" data-i="${i}">${esc(m.root.text)}</button>`).join('')}<button class="btn" data-a="map-new">+ Nuova mappa</button></div>
-      <div class="row">${selNode?`<button class="btn" data-a="node-add">+ Ramo</button><button class="btn" data-a="node-edit">Rinomina</button>${selNode!=='r'?'<button class="btn" data-a="node-del">Elimina ramo</button>':(M.list.length>1?'<button class="btn" data-a="map-del">Elimina mappa</button>':'')}`:'<span class="sm mut">Tocca un nodo per modificarlo · doppio tocco per rinominare</span>'}</div>
+      <div class="row">${selNode?`<button class="btn" data-a="node-add">+ Ramo</button><button class="btn" data-a="node-edit">Rinomina</button>${selNode!=='r'?'<button class="btn" data-a="node-del">Elimina ramo</button>':(M.list.length>1?'<button class="btn" data-a="map-del">Elimina mappa</button>':'')}`:'<span class="sm mut">Tocca un nodo per modificarlo · doppio tocco per rinominare · trascinalo per spostarlo</span>'}</div>
     </div>
     <div class="mapbox" id="mapbox" data-lenis-prevent><div class="mapin" id="mapin"></div></div>
   </section></div>`;
@@ -621,7 +630,7 @@ function drawMap(){
   const H=46,W=200,pos={};
   const size=n=>(n.c?.length)?n.c.reduce((a,c)=>a+size(c),0):1;
   const place=(n,depth,dir,top)=>{const h=size(n)*H;pos[n.id]={x:dir*(105+(depth-1)*W),y:top+h/2,dir,n};let tp=top;(n.c||[]).forEach(c=>{place(c,depth+1,dir,tp);tp+=size(c)*H})};
-  const k=root.c||[],h=Math.ceil(k.length/2),R=k.slice(0,h),L=k.slice(h);
+  const k=root.c||[],h=Math.ceil(k.length/2),sd=(c,i)=>c.s||(i<h?1:-1),R=k.filter((c,i)=>sd(c,i)>0),L=k.filter((c,i)=>sd(c,i)<0);
   [[R,1],[L,-1]].forEach(([arr,dir])=>{const tot=arr.reduce((a,c)=>a+size(c),0)*H;let tp=-tot/2;arr.forEach(c=>{place(c,1,dir,tp);tp+=size(c)*H})});
   const ps=Object.values(pos);const minX=Math.min(-120,...ps.map(p=>p.x-(p.dir<0?190:0))),maxX=Math.max(120,...ps.map(p=>p.x+(p.dir>0?190:0)));
   const minY=Math.min(-100,...ps.map(p=>p.y-30)),maxY=Math.max(100,...ps.map(p=>p.y+30));
@@ -896,8 +905,8 @@ function animate(old,enter,dir){
 function render(){
   const ae=document.activeElement,aid=ae?.id,sel=ae&&'selectionStart' in ae?[ae.selectionStart,ae.selectionEnd]:null;
   const v=views[view]?view:'oggi';
-  const c=get('cfg'),n=new Date();
-  const scope=[v,weekOff,finOff],enter=shown[0]!==v,dir=enter?0:Math.sign(v==='settimana'?weekOff-shown[1]:v==='finanze'?finOff-shown[2]:0);
+  const c=get('cfg'),n=v==='oggi'&&dayOff?pd(curDay()):new Date();
+  const scope=[v,weekOff,finOff,dayOff],enter=shown[0]!==v,dir=enter?0:Math.sign(v==='settimana'?weekOff-shown[1]:v==='finanze'?finOff-shown[2]:v==='oggi'?dayOff-(shown[3]||0):0);
   const old=G()&&!RM&&!enter?snap():null;shown=scope;
   orderNav(c);
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
@@ -919,14 +928,16 @@ function render(){
 const drafts={};
 function route(){const h=location.hash.slice(1);view=views[h]?h:'oggi';if(view==='settimana')loadWeek();if(view==='finanze')loadFin();render()}
 addEventListener('hashchange',route);
+function setDay(off){dayOff=off;const k='d'+curDay();ensure([k]);render()}
 function loadWeek(){const m=addD(monday(new Date()),weekOff*7);ensure([...Array(7)].map((_,i)=>'d'+dk(addD(m,i))))}
 
 /* ---------- clicks ---------- */
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');
   if(!b){const nd=e.target.closest('[data-node]');if(nd&&view==='mappe'&&editNode!==nd.dataset.node&&selNode!==nd.dataset.node){selNode=nd.dataset.node;editNode=null;render()}return}
-  const a=b.dataset.a,n=+b.dataset.n,i=+b.dataset.i,t=today(),d=day(t),k='d'+t,c=get('cfg');
+  const a=b.dataset.a,n=+b.dataset.n,i=+b.dataset.i,t=view==='oggi'?curDay():today(),d=day(t),k='d'+t,c=get('cfg');
   switch(a){
+   case'day':setDay(n?Math.min(0,dayOff+n):0);return;
    case'water':d.water=clamp(d.water+n,0,30);save(k);break;
    case'sleep':d.sleep=d.sleep==null?(n>0?7:6.5):clamp(d.sleep+n,0,14);save(k);break;
    case'move':d.move=clamp(d.move+n,0,600);save(k);break;
@@ -973,6 +984,37 @@ document.addEventListener('click',async e=>{
   }
   render();
 });
+// rami trascinabili: rilasciato su un altro nodo ci va sotto, nello spazio vuoto cambia posto tra i fratelli
+let md=null;
+function mapDrop(m,x,y){
+  const M=get('maps'),map=M.list[M.cur],root=map.root,before=JSON.stringify(root);const[n,p]=findNode(root,m.id);
+  const rc=$('#mapin [data-node="r"]').getBoundingClientRect(),side=x<rc.left+rc.width/2?-1:1;
+  const yOf=c=>{const el=$(`#mapin [data-node="${c.id}"]`).getBoundingClientRect();return el.top+el.height/2};
+  const fix=()=>{const k=root.c,h=Math.ceil(k.length/2);k.forEach((c,i)=>c.s=c.s||(i<h?1:-1))};
+  p.c.splice(p.c.indexOf(n),1);
+  if(m.tgt){const tid=m.tgt.dataset.node,[t]=findNode(root,tid);if(tid==='r'){fix();n.s=side}(t.c||(t.c=[])).push(n)}
+  else if(p===root){fix();n.s=side;const same=root.c.filter(c=>c.s===side);const at=same.filter(c=>yOf(c)<y).length;
+    const ref=same[at];root.c.splice(ref?root.c.indexOf(ref):root.c.length,0,n)}
+  else{const at=p.c.filter(c=>yOf(c)<y).length;p.c.splice(at,0,n)}
+  selNode=m.id;save('maps');render();
+  toast('Ramo spostato',()=>{map.root=JSON.parse(before);save('maps')});
+}
+document.addEventListener('pointerdown',e=>{const nd=e.target.closest('#mapin .node[data-node]');if(!nd||e.button>0||editNode===nd.dataset.node)return;
+  md={el:nd,id:nd.dataset.node,x0:e.clientX,y0:e.clientY,pid:e.pointerId,on:false,tgt:null}});
+document.addEventListener('pointermove',e=>{
+  if(!md||e.pointerId!==md.pid)return;const dx=e.clientX-md.x0,dy=e.clientY-md.y0;
+  if(!md.on){if(Math.hypot(dx,dy)<6)return;md.on=true;getSelection()?.removeAllRanges();
+    const root=get('maps').list[get('maps').cur].root,[n]=findNode(root,md.id);md.ban=new Set();(function w(x){md.ban.add(x.id);(x.c||[]).forEach(w)})(n);
+    md.el.classList.add('mdrag');document.body.classList.add('mdragging');$('#mapin .add.del')?.remove()}
+  md.el.style.translate=`${dx}px ${dy}px`;
+  const u=document.elementFromPoint(e.clientX,e.clientY)?.closest('#mapin [data-node]'),t=u&&!md.ban.has(u.dataset.node)?u:null;
+  if(t!==md.tgt){md.tgt?.classList.remove('drop');t?.classList.add('drop');md.tgt=t}
+  const mb=$('#mapbox').getBoundingClientRect(),E=40;  // vicino al bordo la mappa scorre
+  $('#mapbox').scrollBy(e.clientX<mb.left+E?-12:e.clientX>mb.right-E?12:0,e.clientY<mb.top+E?-12:e.clientY>mb.bottom-E?12:0);
+});
+addEventListener('pointerup',e=>{if(!md||e.pointerId!==md.pid)return;const m=md;md=null;if(!m.on)return;
+  document.body.classList.remove('mdragging');mapDrop(m,e.clientX,e.clientY)});
+addEventListener('pointercancel',()=>{if(md?.on){document.body.classList.remove('mdragging');render()}md=null});
 document.addEventListener('dblclick',e=>{const nd=e.target.closest('[data-node]');if(nd&&view==='mappe'){selNode=editNode=nd.dataset.node;render()}});
 document.addEventListener('keydown',e=>{
   const nd=e.target.closest?.('[data-node]');
@@ -989,7 +1031,8 @@ document.addEventListener('focusout',e=>{
 
 /* ---------- inputs ---------- */
 document.addEventListener('input',e=>{
-  const el=e.target,t=today(),c=get('cfg');
+  if(e.target.id==='day-d'){const v=e.target.value;if(v){const o=Math.round((pd(v)-pd(today()))/864e5);if(o<=0)setDay(o)}return}
+  const el=e.target,t=view==='oggi'?curDay():today(),c=get('cfg');
   if(el.id==='dump'){drafts.dump=el.value;window.claude?.hot?.snapshot?.(()=>({drafts}));return}
   if(el.id==='line'){day(t).line=el.value;save('d'+t);return}
   if(el.dataset.top!=null){const x=day(t).top[+el.dataset.top];x.t=el.value;if(!el.value.trim())x.d=false;save('d'+t);return}

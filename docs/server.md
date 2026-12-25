@@ -69,7 +69,7 @@ altrimenti solo `localStorage`.
 
 Chiavi usate: `cfg` (impostazioni, abitudini, serie, ruota della vita), `inbox`, `events` (agenda), `notes`,
 `goals`, `maps`, `score` (percentuale di ogni giorno), `fin` (categorie, salvadanai, spese fisse),
-`dAAAA-MM-GG` (un giorno), `fAAAA-MM` (i movimenti di un mese). Ogni valore ha `t`, il momento dell'ultima
+`dAAAA-MM-GG` (un giorno), `fAAAA-MM` (i movimenti di un mese), `wAAAA-MM-GG` (la revisione della settimana che inizia quel lunedì). Ogni valore ha `t`, il momento dell'ultima
 modifica: tra copia locale e server vince il più recente. Se cambia il formato di un dato, la pagina deve
 saper leggere anche quello vecchio.
 

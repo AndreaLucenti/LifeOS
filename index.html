@@ -61,7 +61,7 @@ nav.ind a{position:relative;z-index:1}nav.ind a.on{background:none;box-shadow:no
 .rnd{width:40px;height:40px;border-radius:10px;padding:0;display:grid;place-items:center;font-size:20px;line-height:1}
 .rnd.pri{background:var(--ac);color:var(--on-ac);border-color:transparent}
 .rnd.pri:hover{background:#bfc7ff}
-input[type=text],input[type=number],input[type=date],input[type=time],textarea,select{background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:40px;font-size:16px;width:100%;transition:border-color .15s var(--ease)}
+input[type=text],input[type=number],input[type=date],input[type=month],input[type=time],textarea,select{background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:40px;font-size:16px;width:100%;transition:border-color .15s var(--ease)}
 input:focus,textarea:focus,select:focus{border-color:var(--line2)}
 input[type=range]{accent-color:var(--ac)}
 textarea{resize:vertical;min-height:84px;line-height:1.5}
@@ -87,6 +87,7 @@ html.lenis,html.lenis body{height:auto}.lenis:not(.lenis-autoToggle).lenis-stopp
 .bar{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--ac);border-radius:3px}
 .bar.over i{background:var(--neg)}
+.bar{position:relative}.bar .pace{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.55;z-index:1}.warn{color:#e3b26b}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border-radius:8px;background:var(--s2);border:1px solid var(--line);font-size:14px;font-weight:500}
 .chip.done{color:var(--dim);text-decoration:line-through}
@@ -224,6 +225,8 @@ dialog label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px;fon
 .months small{font:500 11px "JetBrains Mono",monospace;color:var(--dim)}
 .months .on small{color:var(--ink)}
 .leg{display:inline-block;width:8px;height:8px;border-radius:2px;margin:0 4px 0 8px}
+.lnk{border:0;background:none;padding:0;font:inherit;color:var(--ac);cursor:pointer}.lnk:hover{text-decoration:underline}
+.fxauto{display:block;border:0;background:none;padding:2px 0 0;font:400 12px Manrope,sans-serif;color:var(--dim);cursor:pointer;text-align:left}.fxauto.on{color:var(--ac)}.fxauto:hover{text-decoration:underline}
 .bud{padding:8px 0;border-bottom:1px solid var(--line)}
 .bud:last-child{border-bottom:0}
 .bud .row{flex-wrap:nowrap}
@@ -791,6 +794,9 @@ views.finanze=()=>{
   const list=T.slice().sort((a,b)=>b.d.localeCompare(a.d)||b.t-a.t).filter(x=>!finQ||(x.n+' '+catName(x.c)).toLowerCase().includes(finQ.toLowerCase()));
   const cur=finOff===0,t=today(),defDate=cur?t:`${y}-${pad(m+1)}-01`;
   const budTot=sum(F.cats.map(c=>c.b||0));
+  // ritmo: quanto del mese è passato; una categoria è «avanti» se ha speso più del 10% oltre quella quota
+  const dimM=new Date(y,m+1,0).getDate(),frac=finOff<0?1:finOff>0?0:new Date().getDate()/dimM;
+  const fast=F.cats.filter(c=>c.b&&spent(c.id)<=c.b&&spent(c.id)>c.b*frac*1.1+1&&frac<1).length,over=F.cats.filter(c=>c.b&&spent(c.id)>c.b).length;
   const opts=finType==='out'?F.cats.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''):F.inc.map(c=>`<option>${esc(c)}</option>`).join('');
   return `<div class="grid">
   <section class="c s8">
@@ -817,28 +823,76 @@ views.finanze=()=>{
   </section>
 
   <section class="c s6">
-    <div class="lab"><b>${ic('star')}Budget per categoria</b><span>speso / budget</span></div>
-    ${F.cats.map((c,i)=>{const s=spent(c.id),p=c.b?s/c.b*100:0;return `<div class="bud"><div class="row" style="justify-content:space-between"><b style="flex:1">${esc(c.name)}</b><span class="sm ${c.b&&s>c.b?'neg':'mut'}">${eur(s)}${c.b?` · ${c.b>=s?'restano '+eur(c.b-s):'sforato di '+eur(s-c.b)}`:''}</span><input type="text" inputmode="decimal" id="bud-${esc(c.id)}" data-bud="${i}" value="${c.b||''}" placeholder="budget" aria-label="Budget ${esc(c.name)}"></div><div class="bar ${p>100?'over':''}" style="margin-top:6px"><i style="width:${Math.min(100,p)}%"></i></div></div>`}).join('')}
+    <div class="lab"><b>${ic('star')}Budget per categoria</b><span class="${over?'neg':''}">${over?`${over} sforat${over>1?'e':'a'}`:fast?`${fast} sopra il ritmo del mese`:'speso / budget'}</span></div>
+    ${F.cats.map((c,i)=>{const s=spent(c.id),p=c.b?s/c.b*100:0;return `<div class="bud"><div class="row" style="justify-content:space-between"><b style="flex:1">${esc(c.name)}</b><span class="sm ${c.b&&s>c.b?'neg':c.b&&frac<1&&s>c.b*frac*1.1+1?'warn':'mut'}">${eur(s)}${c.b?` · ${c.b>=s?'restano '+eur(c.b-s):'sforato di '+eur(s-c.b)}`:''}</span><input type="text" inputmode="decimal" id="bud-${esc(c.id)}" data-bud="${i}" value="${c.b||''}" placeholder="budget" aria-label="Budget ${esc(c.name)}"></div><div class="bar ${p>100?'over':''}" style="margin-top:6px">${c.b&&frac>0&&frac<1?`<b class="pace" style="left:${frac*100}%" title="dove dovresti essere oggi"></b>`:''}<i style="width:${Math.min(100,p)}%"></i></div></div>`}).join('')}
     <form id="catf" class="row" style="margin-top:12px;flex-wrap:nowrap"><input type="text" id="cat-n" placeholder="Nuova categoria"><button class="btn" style="flex:none">+ Categoria</button></form>
   </section>
   <section class="c s6">
-    <div class="lab"><b>${ic('pen')}Movimenti</b><span>${T.length}</span></div>
+    <div class="lab"><b>${ic('pen')}Movimenti</b><span>${T.length} · <button type="button" class="lnk" data-a="csv">Importa CSV della banca</button></span></div><input type="file" id="csvf" accept=".csv,text/csv,text/plain" hidden>
     <input type="text" id="finq" placeholder="Cerca nei movimenti" value="${esc(finQ)}" style="margin-bottom:6px">
     <div style="max-height:460px;overflow:auto">${list.map(x=>{const d=pd(x.d);return `<div class="tx"><div class="dd">${d.getDate()}<small>${DAYS[wd(d)]}</small></div><div><div style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.n||catName(x.c))}</div><div class="sm mut">${esc(x.a>0?x.c:catName(x.c))}</div></div><b class="${x.a>0?'inc':''}">${x.a>0?'+':'−'}${eur(Math.abs(x.a))}</b><button class="btn rnd" data-a="tx-del" data-id="${x.id}" aria-label="Elimina">×</button></div>`}).join('')||`<div class="empty">${finQ?'Nessun movimento trovato.':'Nessun movimento a '+MONTHS[m]+'. Aggiungi la prima spesa o lo stipendio qui sopra.'}</div>`}</div>
   </section>
 
   <section class="c s6">
     <div class="lab"><b>${ic('water')}Salvadanai</b><span>${eur(sum(F.pots.map(p=>p.s)))} da parte</span></div>
-    ${F.pots.map((p,i)=>`<div class="bud"><div class="row" style="justify-content:space-between"><b style="flex:1">${esc(p.name)}</b><span class="sm mut">${eur(p.s)} di ${eur(p.g)}</span><button class="btn rnd" data-a="pot-del" data-i="${i}" aria-label="Elimina">×</button></div><div class="bar" style="margin:6px 0 8px"><i style="width:${Math.min(100,p.s/p.g*100)}%"></i></div><div class="row" style="gap:6px">${[-50,10,50,100].map(n=>`<button class="btn ${n>0?'pri':''}" data-a="pot" data-i="${i}" data-n="${n}">${n>0?'+':'−'}${Math.abs(n)} €</button>`).join('')}<span class="sm mut">${p.s>=p.g?'Obiettivo raggiunto':'mancano '+eur(p.g-p.s)}</span></div></div>`).join('')||'<p class="sm mut">Un salvadanaio per ogni obiettivo: fondo emergenze, vacanza, auto nuova.</p>'}
-    <form id="potf" class="row" style="margin-top:12px;flex-wrap:nowrap"><input type="text" id="pot-n" placeholder="Nome (es. Vacanza)"><input type="text" inputmode="decimal" id="pot-g" placeholder="Obiettivo €" style="width:130px;flex:none"><button class="btn" style="flex:none">+</button></form>
+    ${F.pots.map((p,i)=>`<div class="bud"><div class="row" style="justify-content:space-between"><b style="flex:1">${esc(p.name)}</b><span class="sm mut">${eur(p.s)} di ${eur(p.g)}</span><button class="btn rnd" data-a="pot-del" data-i="${i}" aria-label="Elimina">×</button></div><div class="bar" style="margin:6px 0 8px"><i style="width:${Math.min(100,p.s/p.g*100)}%"></i></div><div class="row" style="gap:6px;flex-wrap:wrap">${[-50,10,50,100].map(n=>`<button class="btn ${n>0?'pri':''}" style="white-space:nowrap" data-a="pot" data-i="${i}" data-n="${n}">${n>0?'+':'−'}${Math.abs(n)} €</button>`).join('')}<span class="sm mut" style="flex-basis:100%">${p.s>=p.g?'Obiettivo raggiunto':'mancano '+eur(p.g-p.s)+(p.by?(()=>{const n=new Date(),[yy,mm]=p.by.split('-').map(Number),left=(yy-n.getFullYear())*12+(mm-1-n.getMonth())+1;return left>0?` · ${eur(Math.ceil((p.g-p.s)/left))} al mese fino a ${MONTHS[mm-1].slice(0,3).toLowerCase()} ${yy}`:' · la data è passata'})():'')}</span></div></div>`).join('')||'<p class="sm mut">Un salvadanaio per ogni obiettivo: fondo emergenze, vacanza, auto nuova.</p>'}
+    <form id="potf" class="row" style="margin-top:12px;flex-wrap:nowrap"><input type="text" id="pot-n" placeholder="Nome (es. Vacanza)"><input type="text" inputmode="decimal" id="pot-g" placeholder="Obiettivo €" style="width:120px;flex:none"><input type="month" id="pot-by" aria-label="Entro (facoltativo)" title="Entro quando (facoltativo)" style="width:150px;flex:none"><button class="btn" style="flex:none" aria-label="Aggiungi salvadanaio">+</button></form>
   </section>
   <section class="c s6">
-    <div class="lab"><b>${ic('cal')}Spese fisse</b><span>${eur(sum(F.fixed.map(f=>f.a)))} al mese</span></div>
-    ${F.fixed.map((f,i)=>{const paid=T.some(x=>x.fx===f.id);return `<div class="li"><span class="t">${esc(f.name)}<span class="sm mut" style="font-weight:400"> · il ${f.day} · ${esc(catName(f.c))}</span></span><b>${eur(f.a)}</b>${paid?'<span class="btn" style="border-color:transparent;color:var(--ac)">Pagata</span>':`<button class="btn" data-a="fx-pay" data-i="${i}">Registra</button>`}<button class="btn rnd" data-a="fx-del" data-i="${i}" aria-label="Elimina">×</button></div>`}).join('')||'<p class="sm mut">Affitto, bollette, abbonamenti: aggiungile una volta e registrale ogni mese con un tocco.</p>'}
-    <form id="fxf" class="ff" style="margin-top:12px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)"><input type="text" id="fx-n" placeholder="Nome (es. Affitto)"><input type="text" inputmode="decimal" id="fx-a" placeholder="€ al mese"><input type="number" id="fx-d" min="1" max="31" placeholder="Giorno"><div class="w" style="grid-template-columns:minmax(0,1fr) auto"><select id="fx-c" aria-label="Categoria">${F.cats.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn">+ Spesa fissa</button></div></form>
+    <div class="lab"><b>${ic('cal')}Spese fisse</b><span>${eur(Math.round(sum(F.fixed.map(f=>f.y?f.a:f.a*12))))} all'anno</span></div>
+    ${F.fixed.map((f,i)=>{const paid=T.some(x=>x.fx===f.id),due=!f.y||f.y===m+1;return `<div class="li"><span class="t">${esc(f.name)}<span class="sm mut" style="font-weight:400"> · ${f.y?`ogni anno a ${MONTHS[f.y-1].toLowerCase()}, il ${f.day}`:`ogni mese il ${f.day}`} · ${esc(catName(f.c))}</span><button type="button" class="fxauto ${f.auto?'on':''}" data-a="fx-auto" data-i="${i}" aria-pressed="${!!f.auto}">${f.auto?'si registra da sola':'la registri tu'}</button></span><b>${eur(f.a)}</b>${paid?'<span class="btn" style="border-color:transparent;color:var(--ac)">Pagata</span>':due?`<button class="btn" data-a="fx-pay" data-i="${i}">Registra</button>`:'<span class="sm mut" style="min-width:80px;text-align:center">non questo mese</span>'}<button class="btn rnd" data-a="fx-del" data-i="${i}" aria-label="Elimina">×</button></div>`}).join('')||'<p class="sm mut">Affitto, bollette, abbonamenti: aggiungile una volta e registrale ogni mese con un tocco.</p>'}
+    <form id="fxf" class="ff" style="margin-top:12px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)"><input type="text" id="fx-n" placeholder="Nome (es. Affitto)"><input type="text" inputmode="decimal" id="fx-a" placeholder="€ al mese"><input type="number" id="fx-d" min="1" max="31" placeholder="Giorno"><div class="w" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto"><select id="fx-c" aria-label="Categoria">${F.cats.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><select id="fx-f" aria-label="Ogni quanto"><option value="0">Ogni mese</option>${MONTHS.map((x,j)=>`<option value="${j+1}">Ogni anno, ${x.toLowerCase()}</option>`).join('')}</select><button class="btn">+ Spesa fissa</button></div>
+      <label class="sm mut" style="display:flex;gap:8px;align-items:center;grid-column:1/-1"><input type="checkbox" id="fx-auto" checked style="width:auto;min-height:0"> Registrala da sola quando arriva il giorno</label></form>
   </section></div>`;
 };
-function loadFin(){ensure([...Array(7)].map((_,i)=>mk(finOff-5+i)))}
+/* import CSV dell'estratto conto: colonne riconosciute per nome (data, importo o entrate/uscite, descrizione) */
+function csvRows(txt){
+  txt=txt.replace(/^\uFEFF/,'');const first=txt.split(/\r?\n/).find(l=>l.trim())||'';
+  const sep=[';','\t',','].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<txt.length;i++){const ch=txt[i];
+    if(q){if(ch==='"'&&txt[i+1]==='"'){f+='"';i++}else if(ch==='"')q=false;else f+=ch}
+    else if(ch==='"')q=true;else if(ch===sep){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&txt[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x.trim()))rows.push(row);row=[]}else f+=ch}
+  row.push(f);if(row.some(x=>x.trim()))rows.push(row);return rows;
+}
+function csvDate(v){v=String(v).trim();let m;
+  if(m=v.match(/^(\d{4})-(\d\d)-(\d\d)/))return `${m[1]}-${m[2]}-${m[3]}`;
+  if(m=v.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/)){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${pad(+m[2])}-${pad(+m[1])}`}
+  return null}
+const CSVCAT=[[/esselunga|coop|conad|carrefour|lidl|eurospin|pam|supermerc|aldi|despar|iper/i,'spesa'],[/eni|q8|ip |tamoil|esso|benzin|carbur|trenitalia|italo|atm|autostrad|telepass|uber|taxi|parchegg/i,'trasp'],
+  [/netflix|spotify|disney|prime|apple\.com|google|dazn|abbonam|now tv/i,'abbo'],[/farmac|medic|ospedal|dentist|ticket/i,'salute'],[/affitto|condomin|enel|hera|a2a|iren|gas|luce|acqua|tari|bollett|mutuo/i,'casa'],
+  [/ristor|pizz|bar |cinema|teatro|amazon|zalando|viaggi|hotel|booking|airbnb/i,'svago']];
+function csvImport(txt){
+  const rows=csvRows(txt);if(rows.length<2)return toast('Il file non sembra un CSV con movimenti');
+  const hi=rows.findIndex(r=>r.some(c=>/data/i.test(c))&&r.some(c=>/importo|amount|entrat|uscit|dare|avere|addebit|accredit/i.test(c)));
+  if(hi<0)return toast('Non trovo le colonne Data e Importo nel file');
+  const H=rows[hi].map(c=>c.trim().toLowerCase()),col=re=>H.findIndex(c=>re.test(c));
+  const cD=col(/^data( operazione| contabile)?$|^data|date/),cA=col(/importo|amount/),cIn=col(/entrat|avere|accredit/),cOut=col(/uscit|dare|addebit/),cN=col(/descri|causale|dettagl|operazione|beneficiar|note/);
+  const F=get('fin'),incOf=n=>/stipend|salar|emolument/i.test(n)?(F.inc.find(x=>/stipend/i.test(x))||F.inc[0]):(F.inc.find(x=>/extra/i.test(x))||F.inc[0]);
+  const catOf=n=>{const id=(CSVCAT.find(([re])=>re.test(n))||[0,'altro'])[1];return F.cats.some(c=>c.id===id)?id:(F.cats.find(c=>c.id==='altro')||F.cats[0]).id};
+  const out=[];
+  rows.slice(hi+1).forEach(r=>{const d=csvDate(r[cD]||'');if(!d)return;
+    let a=cA>=0?num(r[cA]):NaN;if(isNaN(a)){const i=cIn>=0?num(r[cIn]):NaN,o=cOut>=0?num(r[cOut]):NaN;a=(isNaN(i)?0:Math.abs(i))-(isNaN(o)?0:Math.abs(o))}
+    if(!a||isNaN(a))return;const n=(cN>=0?r[cN]:'').trim().replace(/\s+/g,' ').slice(0,80);
+    out.push({id:uid(),a,c:a>0?incOf(n):catOf(n),n,d,t:Date.now(),imp:1})});
+  if(!out.length)return toast('Nessun movimento leggibile nel file');
+  const months=[...new Set(out.map(x=>'f'+x.d.slice(0,7)))];
+  const go=()=>{let added=[],dup=0;
+    out.forEach(x=>{const T=get('f'+x.d.slice(0,7)).items;if(T.some(y=>y.d===x.d&&Math.abs(y.a-x.a)<.005&&(y.n||'')===x.n)){dup++;return}T.push(x);added.push(x)});
+    months.forEach(k=>save(k));render();
+    toast(`Importati ${added.length} movimenti${dup?`, ${dup} già presenti`:''}`,()=>{months.forEach(k=>{const T=get(k).items;for(let i=T.length-1;i>=0;i--)if(added.includes(T[i]))T.splice(i,1);save(k)})})};
+  const miss=months.filter(k=>db&&!pulled.has(k));if(miss.length){miss.forEach(k=>pulled.add(k));Promise.all(miss.map(pull)).then(go)}else go();
+}
+document.addEventListener('change',e=>{if(e.target.id!=='csvf')return;const f=e.target.files[0];e.target.value='';if(!f)return;
+  const rd=new FileReader();rd.onload=()=>{let t=rd.result;if(/\uFFFD/.test(t)){const r2=new FileReader();r2.onload=()=>csvImport(r2.result);r2.readAsText(f,'windows-1252');return}csvImport(t)};rd.readAsText(f,'utf-8')});
+function loadFin(){ensure([...Array(7)].map((_,i)=>mk(finOff-5+i))).then(autoFixed)}
+// spese fisse automatiche: nel mese corrente, arrivato il loro giorno, si registrano da sole (una volta sola)
+function autoFixed(){
+  const k=mk(0);if(db&&!pulled.has(k))return;const F=get('fin'),T=get(k).items,n=new Date(),dim=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();let added=[];
+  F.fixed.forEach(f=>{if(!f.auto||(f.y&&f.y!==n.getMonth()+1)||Math.min(f.day||1,dim)>n.getDate()||T.some(x=>x.fx===f.id))return;
+    T.push({id:uid(),a:-f.a,c:f.c,n:f.name,d:`${k.slice(1)}-${pad(Math.min(f.day||1,dim))}`,fx:f.id,t:Date.now()});added.push(f.name)});
+  if(added.length){save(k);toast(added.length>1?`Registrate ${added.length} spese fisse`:added[0]+' registrata');if(view==='finanze')render()}
+}
 
 views.io=()=>{
   const c=get('cfg');
@@ -1120,6 +1174,8 @@ document.addEventListener('click',async e=>{
    case'fm':finOff=n?finOff+n:0;loadFin();break;
    case'ft':finType=b.dataset.t;break;
    case'tx-del':{const T=get(mk(finOff)).items;removeWithUndo(mk(finOff),T,T.findIndex(x=>x.id===b.dataset.id),'Movimento');break}
+   case'csv':$('#csvf').click();return;
+   case'fx-auto':{const f=get('fin').fixed[i];if(f.auto)delete f.auto;else f.auto=true;save('fin');autoFixed();break}
    case'pot':{const p=get('fin').pots[i];p.s=Math.max(0,Math.round((p.s+n)*100)/100);save('fin');break}
    case'pot-del':removeWithUndo('fin',get('fin').pots,i,'Salvadanaio');break;
    case'fx-del':removeWithUndo('fin',get('fin').fixed,i,'Spesa fissa');break;
@@ -1210,8 +1266,8 @@ document.addEventListener('submit',e=>{
     const add=()=>{get(k).items.push({id:uid(),a:finType==='out'?-a:a,c:$('#fin-c').value,n:$('#fin-n').value.trim(),d,t:Date.now()});save(k);if(k!==mk(finOff))toast('Aggiunto a '+MONTHS[+d.slice(5,7)-1]);render();$('#fin-a')?.focus()};
     if(db&&!pulled.has(k)){pulled.add(k);pull(k).then(add)}else add();return}
   if(id==='catf'){e.preventDefault();const n=$('#cat-n').value.trim();if(!n)return;F.cats.push({id:uid(),name:n,b:0});save('fin');render();return}
-  if(id==='potf'){e.preventDefault();const n=$('#pot-n').value.trim(),g=num($('#pot-g').value);if(!n||!(g>0))return;F.pots.push({id:uid(),name:n,g,s:0});save('fin');render();return}
-  if(id==='fxf'){e.preventDefault();const n=$('#fx-n').value.trim(),a=num($('#fx-a').value);if(!n||!(a>0))return;F.fixed.push({id:uid(),name:n,a,day:clamp(+$('#fx-d').value||1,1,31),c:$('#fx-c').value});save('fin');render();return}
+  if(id==='potf'){e.preventDefault();const n=$('#pot-n').value.trim(),g=num($('#pot-g').value);if(!n||!(g>0))return;const by=$('#pot-by').value;F.pots.push({id:uid(),name:n,g,s:0,...(by?{by}:{})});save('fin');render();return}
+  if(id==='fxf'){e.preventDefault();const n=$('#fx-n').value.trim(),a=num($('#fx-a').value);if(!n||!(a>0))return;const fy=+$('#fx-f').value;F.fixed.push({id:uid(),name:n,a,day:clamp(+$('#fx-d').value||1,1,31),c:$('#fx-c').value,...(fy?{y:fy}:{}),...($('#fx-auto').checked?{auto:true}:{})});autoFixed();save('fin');render();return}
   if(e.target.id!=='goalf')return;e.preventDefault();const tx=$('#goal-text').value.trim();if(!tx)return;
   get('goals').items.push({id:uid(),area:$('#goal-area').value,text:tx,p:0,y:goalYear()});save('goals');render();$('#goal-text')?.focus();
 });
@@ -1558,6 +1614,7 @@ async function initInstall(){
 /* ---------- boot ---------- */
 function start(data){
   if(data?.drafts)Object.assign(drafts,data.drafts);
+  setTimeout(autoFixed,0);
   if(!drafts.dump)drafts.dump=lget('~dump')||'';
   // testo condiviso da un'altra app (share_target del manifest): finisce in «Svuota la testa», pronto da ordinare
   {const q=new URLSearchParams(location.search),txt=['title','text','url'].map(k=>(q.get(k)||'').trim()).filter((v,i,a)=>v&&a.indexOf(v)===i).join(' ');

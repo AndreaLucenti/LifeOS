@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Life OS</title>
-<meta name="claude:search" content="Una dashboard personale per gestire e migliorare la propria vita: acqua, sonno, movimento, abitudini, lettura, serie di giorni, una riga di diario al giorno, agenda settimanale trascinabile, finanze con entrate, uscite, budget per categoria, salvadanai e spese fisse, obiettivi dell'anno, ruota della vita e mappe mentali. Stile scuro a inchiostro, superfici neutre e un solo accento azzurro chiaro, su uno sfondo animato di puntini da quaderno con una luce che si sposta e un'onda diagonale; animazioni leggere tra le pagine, sui numeri e sull'onda del bicchiere d'acqua. Simile a un Life OS, un bullet journal digitale o una dashboard tipo Notion.">
+<meta name="claude:search" content="Una dashboard personale per gestire e migliorare la propria vita: ricerca in tutto, andamento con grafici e anno di abitudini, revisione della settimana, timer di concentrazione, obiettivi collegati ai dati, import CSV della banca, acqua, sonno, movimento, abitudini, lettura, serie di giorni, una riga di diario al giorno, agenda settimanale trascinabile, finanze con entrate, uscite, budget per categoria, salvadanai e spese fisse, obiettivi dell'anno, ruota della vita e mappe mentali. Stile scuro a inchiostro, superfici neutre e un solo accento azzurro chiaro, su uno sfondo animato di puntini da quaderno con una luce che si sposta e un'onda diagonale; animazioni leggere tra le pagine, sui numeri e sull'onda del bicchiere d'acqua. Simile a un Life OS, un bullet journal digitale o una dashboard tipo Notion.">
 <script>
 /* App installabile: solo sul proprio server (c'è il profilo), non dentro claude.ai */
 if(window.LIFEOS_PROFILO){for(const[r,h,x]of[['manifest','manifest.webmanifest'],['icon','icons/favicon-32.png','32x32'],['apple-touch-icon','icons/apple-touch-icon.png']]){const l=document.createElement('link');l.rel=r;l.href=h;if(x)l.sizes=x;document.head.append(l)}
@@ -115,6 +115,7 @@ html.lenis,html.lenis body{height:auto}.lenis:not(.lenis-autoToggle).lenis-stopp
 .sleepbars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
 .sleepbars span{width:100%;max-width:24px;border-radius:4px;background:var(--s3);min-height:4px}
 .sleepbars div.now span{background:var(--ac)}
+.segx{max-width:100%;overflow-x:auto;scrollbar-width:none}.segx button{flex:none;white-space:nowrap}
 .stbars{position:relative;display:flex;align-items:flex-end;gap:4px;height:200px;padding-bottom:20px}
 .stbars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
 .stbars span{width:100%;max-width:22px;border-radius:4px 4px 2px 2px;background:var(--s3)}.stbars div.ok span{background:#5d6790}.stbars div.now span{background:var(--ac)}
@@ -542,8 +543,32 @@ views.oggi=()=>{
     <textarea id="line" placeholder="Cosa vale la pena ricordare di ${dayOff?'quel giorno':'oggi'}?" style="min-height:64px">${esc(d.line)}</textarea>
     <div style="margin-top:8px;max-height:190px;overflow:auto">${past.map(([k,l])=>{const x=pd(k);return `<div class="entry"><b>${DAYS[wd(x)]} ${x.getDate()}</b>${esc(l)}</div>`}).join('')||'<div class="sm mut" style="padding-top:6px">Le righe dei giorni passati appariranno qui.</div>'}</div>
   </section>
+  ${focusCard(d,t)}
   </div>`;
 };
+/* concentrazione: il timer in corso sta solo su questo dispositivo (~focus); i minuti finiti vanno nel giorno (focus, focusLog) */
+let focusMin=25,focusP='';
+const focusRun=()=>lget('~focus');
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${pad(s%60)}`};
+function focusCard(d,t){
+  const run=focusRun(),log=d.focusLog||[],tops=(day(today()).top||[]).map(x=>x.t.trim()).filter(Boolean);
+  const head=`<div class="lab"><b>${ic('star')}Concentrazione</b><span>${d.focus||0} min ${dayOff?'quel giorno':'oggi'}${log.length?` · ${log.length} ${log.length>1?'sessioni':'sessione'}`:''}</span></div>`;
+  const logH=log.length?`<div style="margin-top:10px">${log.slice().reverse().slice(0,4).map(x=>`<div class="li sm"><span class="t" style="font-weight:400">${esc(x.p||'Senza priorità')}</span><span class="mut">${x.m} min</span></div>`).join('')}</div>`:'';
+  if(run)return `<section class="c s5">${head}
+    <div class="row" style="gap:18px;flex-wrap:nowrap"><div><div class="big" id="focus-left">${mmss(run.end-Date.now())}</div><div class="sm mut">${esc(run.p||'Senza priorità')} · ${run.min} min</div></div>
+    <div class="row" style="margin-left:auto"><button class="btn" data-a="focus-stop">Ferma e salva</button><button class="btn rnd" data-a="focus-cancel" aria-label="Annulla la sessione">×</button></div></div>
+    <div class="bar" style="margin-top:12px"><i id="focus-bar" style="width:${Math.min(100,(Date.now()-run.start)/(run.end-run.start)*100)}%"></i></div>${logH}</section>`;
+  if(dayOff)return `<section class="c s5">${head}${logH||'<p class="sm mut">Nessuna sessione quel giorno.</p>'}</section>`;
+  return `<section class="c s5">${head}
+    <div class="row" style="flex-wrap:nowrap;gap:8px"><select id="focus-p" aria-label="Su cosa ti concentri"><option value="">Senza priorità</option>${tops.map(x=>`<option ${x===focusP?'selected':''}>${esc(x)}</option>`).join('')}</select>
+    <div class="seg" role="group" aria-label="Durata" style="flex:none">${[25,50,90].map(n=>`<button type="button" class="${n===focusMin?'on':''}" data-a="focus-min" data-n="${n}">${n}</button>`).join('')}</div></div>
+    <button class="btn pri" data-a="focus-go" style="width:100%;margin-top:10px">Inizia ${focusMin} minuti</button>${logH}</section>`;
+}
+function focusSave(run,min){const k=today(),d=day(k);if(min>=1){d.focus=(d.focus||0)+min;(d.focusLog||(d.focusLog=[])).push({p:run.p||'',m:min,at:Date.now()});save('d'+k)}lset('~focus',null);return min}
+function focusBeep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=660;g.gain.setValueAtTime(.12,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+1.2);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+1.2)}catch{}}
+setInterval(()=>{const run=focusRun();if(!run)return;
+  if(Date.now()>=run.end){focusSave(run,run.min);focusBeep();navigator.vibrate?.([200,100,200]);toast(`Sessione finita: ${run.min} minuti${run.p?' su «'+run.p+'»':''}`);if(view==='oggi'&&!document.activeElement?.matches('input,textarea'))render();return}
+  const l=$('#focus-left'),bb=$('#focus-bar');if(l)l.textContent=mmss(run.end-Date.now());if(bb)bb.style.width=Math.min(100,(Date.now()-run.start)/(run.end-run.start)*100)+'%'},1000);
 
 /* week */
 const H0=6,H1=24,PH=44;
@@ -626,9 +651,9 @@ views.andamento=()=>{
   <section class="c">
     <div class="row" style="justify-content:space-between;margin-bottom:12px">
       <div class="lab" style="margin:0"><b>${ic('grid')}Ultimi 30 giorni</b></div>
-      <div class="seg" role="group" aria-label="Misura">${Object.entries(STATM).map(([k,m])=>`<button type="button" class="${k===statM?'on':''}" data-a="statm" data-k="${k}">${m[0]}</button>`).join('')}</div>
+      <div class="seg segx" role="group" aria-label="Misura" data-lenis-prevent-horizontal>${Object.entries(STATM).map(([k,m])=>`<button type="button" class="${k===statM?'on':''}" data-a="statm" data-k="${k}">${m[0]}</button>`).join('')}</div>
     </div>
-    <div class="row" style="gap:32px;align-items:flex-end;margin-bottom:8px">
+    <div class="row" style="gap:8px 32px;align-items:flex-end;margin-bottom:16px">
       <div><div class="big">${fmt(A)}<small>${unit} in media</small></div>
       <div class="sm mut">${A!=null&&B!=null?(()=>{const d=A-B;return `${d>=0?'+':'−'}${statM==='sleep'?Math.abs(d).toFixed(1):Math.abs(Math.round(d))} ${unit} rispetto ai 30 giorni prima`})():'Il confronto con i 30 giorni prima arriva quando ci sono dati'}</div></div>
       <div class="sm mut">obiettivo raggiunto ${hit} giorni su 30</div>
@@ -655,6 +680,29 @@ views.andamento=()=>{
   </div>`;
 };
 const goalYear=()=>{const n=new Date();return n.getMonth()===11?n.getFullYear()+1:n.getFullYear()};
+/* obiettivi collegati: g.src = {k, n}; l'avanzamento si calcola dai dati dell'anno dell'obiettivo (g.p resta per quelli a mano) */
+const GSRC=()=>{const c=get('cfg'),F=get('fin');return[['pages','pagine lette','pagine'],['move','minuti di movimento','min'],['focus','minuti di concentrazione','min'],['water',"bicchieri d'acqua",'bicchieri'],['good','giornate buone','giornate'],
+  ...c.habits.map(h=>['h:'+h.id,(h.neg?'giorni senza «':'giorni con «')+h.name+'»','giorni']),...F.pots.map(p=>['p:'+p.id,'salvadanaio «'+p.name+'»','€'])]};
+function goalVal(g){
+  const k=g.src.k,y=g.y||goalYear(),t=today();
+  if(k.startsWith('p:')){return get('fin').pots.find(p=>p.id===k.slice(2))?.s||0}
+  let v=0;const s=new Date(y,0,1),sc=get('score').days,f=firstDay(),h=k.startsWith('h:')?get('cfg').habits.find(x=>x.id===k.slice(2)):null;
+  for(let d=s;dk(d)<=t&&d.getFullYear()===y;d=addD(d,1)){const kk=dk(d),x=day(kk);
+    v+=k==='good'?((sc[kk]??0)>=50?1:0):h?(h.neg?(kk>=f&&!hDone(h,kk)?1:0):(hDone(h,kk)?1:0)):(+x[k]||0)}
+  return v;
+}
+const goalPct=g=>g.src?Math.min(100,Math.round(goalVal(g)/(g.src.n||1)*100)):g.p;
+function goalLinkDialog(g){
+  const f=$('#dlgf'),o=GSRC();
+  f.innerHTML=`<h2 style="margin:0 0 6px;font:600 28px 'Barlow Condensed',sans-serif">Collega l'obiettivo</h2><p class="sm mut" style="margin:0 0 12px">${esc(g.text)}</p>
+  <label class="sm mut" for="gl-k">Avanza da solo con</label><select id="gl-k"><option value="">A mano (cursore)</option>${o.map(([v,l])=>`<option value="${esc(v)}" ${g.src?.k===v?'selected':''}>${esc(l)}</option>`).join('')}</select>
+  <label class="sm mut" for="gl-n" style="display:block;margin-top:10px">Traguardo per l'anno</label><input type="number" id="gl-n" min="1" value="${g.src?.n||''}" placeholder="es. 6000 pagine per 20 libri">
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" value="x">Annulla</button><button class="btn pri" id="gl-ok" value="ok">Salva</button></div>`;
+  const dlg=$('#dlg');dlg.showModal();popIn(dlg);
+  $('#gl-ok').onclick=e=>{const k=$('#gl-k').value,n=+$('#gl-n').value;if(k&&!(n>0)){e.preventDefault();$('#gl-n').focus();return}
+    if(k)g.src={k,n};else delete g.src;save('goals');setTimeout(render,0)};
+}
+function loadYear(){const y=goalYear(),s=new Date(y,0,1),n=Math.min(366,Math.max(0,Math.round((new Date()-s)/864e5)+1));ensure([...Array(n)].map((_,i)=>'d'+dk(addD(s,i))))}
 views.anno=()=>{
   const now=new Date(),Y=now.getFullYear(),gy=goalYear(),sc=get('score').days,t=today();
   const start=new Date(Y,0,1),n=(new Date(Y+1,0,1)-start)/864e5;
@@ -665,7 +713,8 @@ views.anno=()=>{
   return `<div class="grid">
   <section class="c s8">
     <div class="lab"><b>${ic('star')}Obiettivi ${gy}</b><span>${daysLeft>0?`inizia tra ${daysLeft} giorni`:'in corso'}</span></div>
-    ${areas.map(a=>`<div style="margin:6px 0 14px"><div class="sm mut" style="font-weight:500;margin-bottom:4px">${esc(a)}</div>${g.filter(x=>x.area===a).map(x=>`<div class="li"><span class="t">${esc(x.text)}</span><input type="range" min="0" max="100" step="5" value="${x.p}" data-goal="${x.id}" aria-label="Avanzamento ${esc(x.text)}" style="width:120px"><b style="width:44px;text-align:right">${x.p}%</b><button class="btn rnd" data-a="goal-del" data-id="${x.id}" aria-label="Elimina">×</button></div>`).join('')}</div>`).join('')||'<div class="empty">Che anno vuoi che sia il '+gy+'? Scrivi da 3 a 5 obiettivi, uno per area della vita.</div>'}
+    ${areas.map(a=>`<div style="margin:6px 0 14px"><div class="sm mut" style="font-weight:500;margin-bottom:4px">${esc(a)}</div>${g.filter(x=>x.area===a).map(x=>{const lk=x.src&&GSRC().find(o=>o[0]===x.src.k);if(x.src&&!lk)delete x.src;const pc=goalPct(x);
+      return `<div class="li"><span class="t">${esc(x.text)}<button type="button" class="fxauto ${x.src?'on':''}" data-a="goal-link" data-id="${x.id}">${x.src?`${new Intl.NumberFormat('it-IT').format(Math.round(goalVal(x)))} di ${new Intl.NumberFormat('it-IT').format(x.src.n)} ${lk[2]} · ${lk[1]}`:'collega ai tuoi dati'}</button></span>${x.src?`<div class="bar" style="width:120px;flex:none"><i style="width:${pc}%"></i></div>`:`<input type="range" min="0" max="100" step="5" value="${x.p}" data-goal="${x.id}" aria-label="Avanzamento ${esc(x.text)}" style="width:120px">`}<b style="width:44px;text-align:right">${pc}%</b><button class="btn rnd" data-a="goal-del" data-id="${x.id}" aria-label="Elimina">×</button></div>`}).join('')}</div>`).join('')||'<div class="empty">Che anno vuoi che sia il '+gy+'? Scrivi da 3 a 5 obiettivi, uno per area della vita.</div>'}
     <form class="row" id="goalf" style="margin-top:12px;flex-wrap:nowrap">
       <select id="goal-area" style="width:140px;flex:none">${Object.keys(get('cfg').wheel).map(a=>`<option>${esc(a)}</option>`).join('')}</select>
       <input type="text" id="goal-text" placeholder="es. Correre una mezza maratona">
@@ -1081,7 +1130,7 @@ function render(){
   if(aid&&aid!=='dump'){const el=document.getElementById(aid);if(el){el.focus();if(sel&&'setSelectionRange' in el)try{el.setSelectionRange(...sel)}catch{}}}
 }
 const drafts={};
-function route(){const h=location.hash.slice(1);view=views[h]?h:'oggi';if(view==='settimana')loadWeek();if(view==='finanze')loadFin();if(view==='andamento')loadStats();render()}
+function route(){const h=location.hash.slice(1);view=views[h]?h:'oggi';if(view==='settimana')loadWeek();if(view==='finanze')loadFin();if(view==='andamento')loadStats();if(view==='anno')loadYear();render()}
 addEventListener('hashchange',route);
 function setDay(off){dayOff=off;const k='d'+curDay();ensure([k]);render()}
 function loadWeek(){const m=addD(monday(new Date()),weekOff*7);ensure([...[...Array(7)].map((_,i)=>'d'+dk(addD(m,i))),'w'+dk(m),'w'+dk(addD(m,-7)),'f'+dk(m).slice(0,7),'f'+dk(addD(m,6)).slice(0,7)])}
@@ -1156,10 +1205,15 @@ document.addEventListener('click',async e=>{
    case'sort':return sortThoughts(b);
    case'search':return searchDialog();
    case'wr-today':{const td=day(today()),txt=b.dataset.t,sl=td.top.find(x=>!x.t.trim());if(sl)sl.t=txt;else td.top.push({t:txt,d:false});save('d'+today());toast('Aggiunta alle priorità di oggi');break}
+   case'focus-min':focusMin=n;break;
+   case'focus-go':{const now=Date.now();focusP=$('#focus-p')?.value||'';lset('~focus',{start:now,end:now+focusMin*60000,min:focusMin,p:focusP});break}
+   case'focus-stop':{const run=focusRun();if(!run)break;const m=focusSave(run,Math.floor((Date.now()-run.start)/60000));toast(m>=1?`Salvati ${m} minuti di concentrazione`:'Sessione troppo breve: niente da salvare');break}
+   case'focus-cancel':lset('~focus',null);toast('Sessione annullata');break;
    case'statm':statM=b.dataset.k;break;
    case'wk':weekOff=n?weekOff+n:0;loadWeek();break;
    case'ev-new':return evDialog(null,{date:t,start:9*60});
    case'ev-open':{const ev=get('events').items.find(x=>x.id===b.dataset.id);return ev&&evDialog(ev)}
+   case'goal-link':return goalLinkDialog(get('goals').items.find(x=>x.id===b.dataset.id));
    case'goal-del':{const g=get('goals').items;removeWithUndo('goals',g,g.findIndex(x=>x.id===b.dataset.id),'Obiettivo');break}
    case'wset':c.wheel[b.dataset.k]=n;save('cfg');break;
    case'map-go':get('maps').cur=i;selNode=null;drawMap.centered=false;save('maps');break;
@@ -1251,6 +1305,7 @@ document.addEventListener('input',e=>{
   if(el.id==='note-title'||el.id==='note-body'){const n=get('notes').items.find(x=>x.id===curNote);if(n){n[el.id==='note-title'?'title':'body']=el.value;n.u=Date.now();save('notes')}return}
   if(el.dataset.goal){const g=get('goals').items.find(x=>x.id===el.dataset.goal);g.p=+el.value;el.nextElementSibling.textContent=g.p+'%';save('goals');return}
   if(el.dataset.cf){const p=el.dataset.cf.split('.');let o=c;while(p.length>1)o=o[p.shift()];const num=el.type==='number';if(num&&!(+el.value>0))return;o[p[0]]=num?+el.value:el.value;save('cfg');return}
+  if(el.id==='focus-p'){focusP=el.value;return}
   if(el.dataset.wr!=null){const W=get('w'+dk(addD(monday(new Date()),weekOff*7))),f=el.dataset.wr;if(f[0]==='n')W.next[+f[1]]=el.value;else W[f]=el.value;save('w'+dk(addD(monday(new Date()),weekOff*7)));return}
   if(el.dataset.hab!=null){c.habits[+el.dataset.hab].name=el.value;save('cfg');return}
   if(el.dataset.habk!=null){const h=c.habits[+el.dataset.habk];delete h.per;delete h.neg;if(el.value==='neg')h.neg=true;else if(+el.value<7)h.per=+el.value;save('cfg');return}
